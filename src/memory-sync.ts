@@ -6,18 +6,25 @@ import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config";
 /** Browser storage keys for everything Scripture Memory remembers. */
 export const EDITS_KEY = "annie.scripture-memory.v1";
 export const REVIEWS_KEY = "annie.scripture-memory.reviews.v1";
+export const JAR_KEY = "annie.jar";
 const META_KEY = "annie.scripture-memory.sync.v1";
 const MAX_BYTES = 500_000;
 const PUSH_DELAY = 1500;
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
 
-/** Everything that is synced: wording edits, review schedules, added verses and hidden verses. */
+/** Everything that is synced: Scripture Memory data (wording edits, reviews, added and hidden verses) and the Thank-you Jar notes. */
 interface Snapshot {
   readonly edits: Record<string, unknown>;
   readonly reviews: Record<string, unknown>;
   readonly custom: unknown[];
   readonly hidden: unknown[];
+  readonly jar: unknown[];
+}
+
+/** What the account holds; `jar` is absent in copies saved before the jar was synced. */
+interface Remote extends Omit<Snapshot, "jar"> {
+  readonly jar?: unknown[];
 }
 
 interface Meta {
@@ -31,11 +38,13 @@ function parseMeta(raw: unknown): Meta | null {
   return typeof email === "string" && typeof savedAt === "number" && Number.isFinite(savedAt) ? { email, savedAt } : null;
 }
 
-function parseSnapshot(raw: unknown): Snapshot | null {
+function parseSnapshot(raw: unknown): Remote | null {
   if (!isRecord(raw)) return null;
   const { edits, reviews, custom, hidden } = raw;
   if (!isRecord(edits) || !isRecord(reviews) || !Array.isArray(custom) || !Array.isArray(hidden)) return null;
-  return { edits, reviews, custom: custom as unknown[], hidden: hidden as unknown[] };
+  const jar = raw["jar"];
+  const base = { edits, reviews, custom: custom as unknown[], hidden: hidden as unknown[] };
+  return Array.isArray(jar) ? { ...base, jar: jar as unknown[] } : base;
 }
 
 function readLocal(): Snapshot {
@@ -45,18 +54,20 @@ function readLocal(): Snapshot {
     reviews: read(REVIEWS_KEY, (raw) => (isRecord(raw) ? raw : null), {}),
     custom: read(CUSTOM_KEY, (raw) => (Array.isArray(raw) ? (raw as unknown[]) : null), []),
     hidden: read(HIDDEN_KEY, (raw) => (Array.isArray(raw) ? (raw as unknown[]) : null), []),
+    jar: read(JAR_KEY, (raw) => (Array.isArray(raw) ? (raw as unknown[]) : null), []),
   };
 }
 
-function writeLocal(snapshot: Snapshot): void {
+function writeLocal(snapshot: Remote): void {
   saveStored(EDITS_KEY, snapshot.edits);
   saveStored(REVIEWS_KEY, snapshot.reviews);
   saveStored(CUSTOM_KEY, snapshot.custom);
   saveStored(HIDDEN_KEY, snapshot.hidden);
+  if (snapshot.jar !== undefined) saveStored(JAR_KEY, snapshot.jar);
 }
 
 const isEmpty = (s: Snapshot): boolean =>
-  Object.keys(s.edits).length === 0 && Object.keys(s.reviews).length === 0 && s.custom.length === 0 && s.hidden.length === 0;
+  Object.keys(s.edits).length === 0 && Object.keys(s.reviews).length === 0 && s.custom.length === 0 && s.hidden.length === 0 && s.jar.length === 0;
 
 const loadMeta = (): Meta | null => loadStored(META_KEY, parseMeta, null);
 
@@ -114,7 +125,7 @@ async function run(): Promise<boolean> {
   let meta = loadMeta();
   if (meta !== null && meta.email !== email) {
     // This browser's copy belongs to someone else who used it before.
-    writeLocal({ edits: {}, reviews: {}, custom: [], hidden: [] });
+    writeLocal({ edits: {}, reviews: {}, custom: [], hidden: [], jar: [] });
     meta = null;
   }
   const local = readLocal();
@@ -122,19 +133,28 @@ async function run(): Promise<boolean> {
 
   if (remote !== null && remoteTime > localTime) {
     writeLocal(remote);
-    saveStored(META_KEY, { email, savedAt: remoteTime });
     listeners.forEach((listener) => listener());
+    if (remote.jar !== undefined || local.jar.length === 0) {
+      saveStored(META_KEY, { email, savedAt: remoteTime });
+      return true;
+    }
+    // The account copy predates the jar: keep this browser's jar notes and send them up.
+    saveStored(META_KEY, { email, savedAt: Date.now() });
+    await pushNow(endpoint, headers, email, readLocal(), Date.now());
     return true;
   }
   if (localTime > remoteTime && !(isEmpty(local) && remote === null)) {
-    if (JSON.stringify(local).length > MAX_BYTES) return false;
-    const savedAt = meta?.savedAt ?? Date.now();
-    const sent = await fetch(`${endpoint}?on_conflict=user_id`, {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ data: local, saved_at: savedAt }),
-    });
-    if (sent.ok) saveStored(META_KEY, { email, savedAt });
+    await pushNow(endpoint, headers, email, local, meta?.savedAt ?? Date.now());
   }
   return false;
+}
+
+async function pushNow(endpoint: string, headers: Record<string, string>, email: string, local: Snapshot, savedAt: number): Promise<void> {
+  if (JSON.stringify(local).length > MAX_BYTES) return;
+  const sent = await fetch(`${endpoint}?on_conflict=user_id`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ data: local, saved_at: savedAt }),
+  });
+  if (sent.ok) saveStored(META_KEY, { email, savedAt });
 }

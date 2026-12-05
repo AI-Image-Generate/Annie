@@ -3,6 +3,7 @@ import type { Child } from "../core";
 import { u } from "../ui-text";
 import { QUESTIONS, STORY_NAMES, quizImage } from "../data/quiz";
 import { VERSES } from "../data/verses";
+import { JAR_KEY, noteChange, onMemoryReplaced, syncMemory } from "../memory-sync";
 import { whereArt, whereImage } from "../data/where";
 import type { View } from "../view";
 
@@ -287,7 +288,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 
 // ---------- Thank-you jar ----------
 
-const JAR_KEY = "annie.jar";
 const MAX_NOTES = 100;
 const MAX_NOTE_LENGTH = 140;
 
@@ -334,6 +334,7 @@ export const jarView: View = (root) => {
     if (pulled !== undefined) pulled = pulled + 1 < notes.length ? pulled + 1 : undefined;
     if (editIndex !== undefined) editIndex = editIndex + 1 < notes.length ? editIndex + 1 : undefined;
     saveStored(JAR_KEY, notes);
+    noteChange();
     input.value = "";
     message = "";
     draw();
@@ -364,6 +365,7 @@ export const jarView: View = (root) => {
           if (!text) { field.focus(); return; }
           notes[index] = { ...note, text };
           saveStored(JAR_KEY, notes);
+          noteChange();
           message = u("jar_saved");
         }
         editIndex = undefined;
@@ -387,6 +389,7 @@ export const jarView: View = (root) => {
                 else if (pulled !== undefined && pulled > index) pulled -= 1;
                 if (editIndex !== undefined && editIndex > index) editIndex -= 1;
                 saveStored(JAR_KEY, notes);
+                noteChange();
                 message = u("jar_removed");
                 draw();
                 (root.querySelector<HTMLButtonElement>(`[data-edit-note="${index}"]`) ?? root.querySelector("summary"))?.focus();
@@ -432,5 +435,18 @@ export const jarView: View = (root) => {
     );
   };
   draw();
-  return undefined;
+  const refresh = (): void => { void syncMemory(); };
+  const stopSync = onMemoryReplaced(() => {
+    notes = loadStored(JAR_KEY, parseJarNotes, []);
+    pulled = undefined;
+    if (editIndex === undefined) draw();
+  });
+  window.addEventListener("focus", refresh);
+  window.addEventListener("online", refresh);
+  refresh();
+  return () => {
+    stopSync();
+    window.removeEventListener("focus", refresh);
+    window.removeEventListener("online", refresh);
+  };
 };
