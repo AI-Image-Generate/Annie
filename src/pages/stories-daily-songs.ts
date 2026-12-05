@@ -209,27 +209,47 @@ async function share(verse: Verse): Promise<string> {
 
 interface Hymn {
   readonly title: string;
-  readonly pictures: readonly string[];
+  readonly pictures: readonly { readonly image: string; readonly alt: string }[];
+  readonly cues: readonly { readonly seconds: number; readonly picture: number }[];
 }
 
+// Cue points are specific to the recordings in public/audio. Times mark sung phrases.
 const ENGLISH_HYMNS: Readonly<Record<string, Hymn>> = {
   psalm23: {
     title: "The Lord’s My Shepherd (Psalm 23 hymn)",
     pictures: [
-      "Annie sits among sheep in a green meadow.",
-      "Annie rests beside quiet water.",
-      "Annie walks along a sunny path.",
-      "Annie carries a lantern through a dark valley.",
-      "Annie opens the door of a welcoming home.",
+      { image: "song-psalm23-1", alt: "Annie sits among sheep in a green meadow." },
+      { image: "song-psalm23-2", alt: "Annie rests beside quiet water." },
+      { image: "song-psalm23-3", alt: "Annie walks along a sunny path." },
+      { image: "song-psalm23-4", alt: "Annie carries a lantern through a dark valley." },
+      { image: "story-zacchaeus-end_good", alt: "Annie and friends share a meal around a table." },
+      { image: "song-psalm23-5", alt: "Annie opens the door of a welcoming home." },
+    ],
+    cues: [
+      { seconds: 0, picture: 0 },
+      { seconds: 36, picture: 1 },
+      { seconds: 44, picture: 2 },
+      { seconds: 72, picture: 3 },
+      { seconds: 102, picture: 4 },
+      { seconds: 126, picture: 5 },
     ],
   },
   "jesus-loves-me": {
     title: "Jesus Loves Me",
     pictures: [
-      "Annie holds an open Bible.",
-      "Annie holds hands with smiling children.",
-      "Annie dances with her arms open.",
-      "Annie hugs the Bible to her chest.",
+      { image: "song-jesus-loves-me-1", alt: "Annie holds an open Bible." },
+      { image: "song-jesus-loves-me-2", alt: "Annie holds hands with smiling children." },
+      { image: "song-jesus-loves-me-3", alt: "Annie dances with her arms open." },
+      { image: "song-jesus-loves-me-4", alt: "Annie hugs the Bible to her chest." },
+    ],
+    cues: [
+      { seconds: 0, picture: 0 },
+      { seconds: 19, picture: 1 },
+      { seconds: 29, picture: 2 },
+      { seconds: 42, picture: 3 },
+      { seconds: 48, picture: 0 },
+      { seconds: 67, picture: 2 },
+      { seconds: 80, picture: 3 },
     ],
   },
 };
@@ -272,15 +292,19 @@ function recordingPlayer(root: HTMLElement, seq: Sequence, hymn: Hymn): () => vo
     "aria-label": hymn.title,
   });
   const stage = h("figure", { class: "stage" });
-  let shown = -1;
+  const pictures = hymn.pictures.map(({ image, alt }) => {
+    const picture = pic(image, alt, seq);
+    picture.loading = "eager";
+    return picture;
+  });
   const syncPicture = (): void => {
-    const fraction = Number.isFinite(audio.duration) && audio.duration > 0
-      ? audio.currentTime / audio.duration
-      : 0;
-    const index = Math.min(seq.slides.length - 1, Math.floor(fraction * seq.slides.length));
-    if (index === shown || index < 0) return;
-    shown = index;
-    stage.replaceChildren(pic(slideImage(seq, index), hymn.pictures[index] ?? "", seq));
+    let index = 0;
+    for (const cue of hymn.cues) {
+      if (audio.currentTime < cue.seconds) break;
+      index = cue.picture;
+    }
+    const picture = pictures[index];
+    if (picture !== undefined && stage.firstElementChild !== picture) stage.replaceChildren(picture);
   };
   audio.addEventListener("timeupdate", syncPicture, events);
   audio.addEventListener("seeked", syncPicture, events);
