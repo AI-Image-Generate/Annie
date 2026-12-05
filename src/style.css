@@ -137,7 +137,7 @@ cite { color: var(--muted); font-style: normal; }
 .thumb { padding: 0; border: 3px solid transparent; border-radius: 12px; overflow: hidden; cursor: pointer; background: none; }
 .thumb.on { border-color: var(--coral); }
 .thumb img { aspect-ratio: 1; object-fit: cover; object-position: center 15%; width: 100%; }
-select, input[type="text"] { width: 100%; font: inherit; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+select, input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 10px; font: inherit; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 
 /* jar */
 .chits { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
@@ -155,3 +155,5 @@ select, input[type="text"] { width: 100%; font: inherit; padding: 12px 14px; bor
 
 .foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 28px 0 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+.acct-link { margin-left: auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font-size: 0.95rem; white-space: nowrap; }
+.acct-link:hover { box-shadow: var(--shadow); }

@@ -6,6 +6,8 @@ import { validateStories, STORIES } from "./data/stories";
 import { FEATURES, aboutView, homeView, whereView } from "./pages/home-where-about";
 import { dailyView, songsView, storiesView } from "./pages/stories-daily-songs";
 import { cardsView, gamesView, jarView } from "./pages/games-cards-jar";
+import { accountView } from "./pages/account";
+import { signedInEmail } from "./auth";
 import { VERSION } from "./version";
 import type { View } from "./view";
 
@@ -19,6 +21,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   cards: cardsView,
   jar: jarView,
   about: aboutView,
+  account: accountView,
 };
 
 interface NavItem {
@@ -51,6 +54,7 @@ function render(): void {
     "header",
     { class: "top" },
     h("a", { class: "brand", href: "#/" }, h("span", { "aria-hidden": "true" }, "🌊"), h("span", {}, u("siteName"))),
+    h("a", { class: "acct-link", href: "#/account" }, `👤 ${signedInEmail() === null ? u("acct_head_in") : u("acct_head_out")}`),
     h(
       "div",
       { class: "langs", role: "group", "aria-label": "Language" },
