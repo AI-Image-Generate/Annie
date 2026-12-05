@@ -34,6 +34,48 @@ const NAV: readonly NavItem[] = [
   ...FEATURES.map((f) => ({ route: f.route, label: f.nav, emoji: f.emoji })),
   { route: "about", label: "nav_about", emoji: "😊" },
 ];
+const MOBILE_ROUTES = new Set(["", "where", "stories", "songs"]);
+
+function mainNavigation(path: string): HTMLElement {
+  const link = (item: NavItem, extraClass = ""): HTMLAnchorElement =>
+    h(
+      "a",
+      {
+        href: `#/${item.route}`,
+        class: `nav-item${item.route === path ? " on" : ""}${extraClass}`,
+        ...(item.route === path ? { "aria-current": "page" } : {}),
+      },
+      h("span", { "aria-hidden": "true" }, item.emoji),
+      h("span", { class: item.route === "where" ? "nav-label nav-long-label" : "nav-label" }, u(item.label)),
+      item.route === "where" && h("span", { class: "nav-label nav-short-label" }, u("nav_places")),
+    );
+
+  const moreButton = h(
+    "summary",
+    { class: `nav-item${NAV.some((item) => item.route === path && !MOBILE_ROUTES.has(path)) ? " on" : ""}` },
+    h("span", { "aria-hidden": "true" }, "⋯"),
+    h("span", { class: "nav-label" }, u("nav_more")),
+  );
+  const more = h("details", { class: "nav-more" }, moreButton,
+    h("div", { class: "nav-more-links" }, ...NAV.filter((item) => !MOBILE_ROUTES.has(item.route)).map((item) => link(item))),
+  );
+  more.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("a") !== null) more.open = false;
+  });
+  more.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !more.open) return;
+    event.preventDefault();
+    more.open = false;
+    moreButton.focus();
+  });
+  more.addEventListener("focusout", (event) => {
+    if (event.relatedTarget instanceof Node && !more.contains(event.relatedTarget)) more.open = false;
+  });
+  return h("nav", { class: "nav", "aria-label": "Main" },
+    ...NAV.map((item) => link(item, MOBILE_ROUTES.has(item.route) ? " nav-primary" : " nav-desktop")),
+    more,
+  );
+}
 
 let cleanup: (() => void) | undefined;
 /** Sign-in page state: which form is showing, and a message to show on it. */
@@ -124,13 +166,7 @@ function render(): void {
     langSwitch(),
   );
 
-  const nav = h(
-    "nav",
-    { class: "nav", "aria-label": "Main" },
-    ...NAV.map((n) =>
-      h("a", { href: `#/${n.route}`, class: `nav-item${n.route === path ? " on" : ""}`, ...(n.route === path ? { "aria-current": "page" } : {}) }, h("span", { "aria-hidden": "true" }, n.emoji), h("span", { class: "nav-label" }, u(n.label))),
-    ),
-  );
+  const nav = mainNavigation(path);
 
   const footer = h("footer", { class: "foot" }, `${u("siteName")} · ${u("version")} ${VERSION} ♥`);
 

@@ -14,6 +14,8 @@ export const ui = {
   nav_cards: L("Cards", "卡片", "কার্ড"),
   nav_jar: L("Thank-you jar", "感恩罐", "ধন্যবাদের বয়াম"),
   nav_about: L("About Annie", "关于安妮", "অ্যানি সম্পর্কে"),
+  nav_places: L("Places", "地点", "জায়গা"),
+  nav_more: L("More", "更多", "আরও"),
   blurb_where: L("Pick a place, outfit and weather.", "选地点、服装和天气。", "জায়গা, পোশাক ও আবহাওয়া বেছে নাও।"),
   blurb_stories: L("Choose what Annie does next.", "决定安妮下一步怎么做。", "অ্যানি এরপর কী করবে ঠিক করো।"),
   blurb_daily: L("A new verse every day.", "每天一节新经文。", "প্রতিদিন একটি নতুন পদ।"),
