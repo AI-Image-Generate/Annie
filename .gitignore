@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+
+# Private working notes (contain local paths); keep out of the public repo
+AGENTS.md
+LIVING-NOTES.md
+PICTURES-TO-MAKE.md
+workflow-pending/
