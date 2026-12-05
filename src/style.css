@@ -253,3 +253,17 @@ body:has(.auth-page) #app { max-width: none; padding: 0; }
 .memory-add .row { align-items: end; flex-wrap: wrap; gap: 10px; }
 .memory-add select { max-width: 100%; }
 .memory-hidden { opacity: 0.6; }
+
+/* Where is she: adventures */
+.mode-tabs { margin: 0 0 14px; }
+.scene-thumbs { margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+.scene-verse { display: block; margin-top: 6px; font-weight: 400; opacity: 0.85; }
+.memory-six { grid-template-columns: repeat(6, 1fr); max-width: 720px; }
+@media (max-width: 520px) { .memory-six { grid-template-columns: repeat(4, 1fr); } }
+.memory-options { margin-bottom: 14px; }
+.blank { color: var(--coral); border-bottom: 2px solid var(--coral); padding: 0 4px; }
+.card-thumbs { max-height: 260px; overflow-y: auto; padding: 4px; }
+.card-themes { margin-top: 8px; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+.swatch.on { border-color: var(--ink); }
+.story-cover { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 15%; border-radius: 12px; margin-bottom: 8px; }

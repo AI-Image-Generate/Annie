@@ -1,10 +1,11 @@
 import { fill, h, pic, shuffle, pick, tr } from "../core";
 import type { Child } from "../core";
-import { u } from "../ui-text";
+import { u, ui } from "../ui-text";
 import type { UiKey } from "../ui-text";
 import { verseOfDay } from "../data/all-verses";
 import { OUTFITS, PLACES, WEATHERS, allCombos, isAllowed, whereArt, whereCaption, whereImage } from "../data/where";
 import type { Option } from "../data/where";
+import { SCENE_THEMES, allSceneIds, themeOf, verseById } from "../data/scenes";
 import { VERSION } from "../version";
 import type { View } from "../view";
 
@@ -66,6 +67,73 @@ export const whereView: View = (root) => {
   let place = "beach";
   let outfit = "dress";
   let weather = "sunny";
+  let mode: "look" | "scenes" = "look";
+  let theme = "all";
+  let scene = allSceneIds()[0] ?? "";
+
+  const modeTabs = (): HTMLElement =>
+    h(
+      "div",
+      { class: "chips mode-tabs" },
+      ...(["look", "scenes"] as const).map((m) =>
+        h(
+          "button",
+          { class: `chip${mode === m ? " on" : ""}`, type: "button", "aria-pressed": String(mode === m), onclick: () => { mode = m; draw(); } },
+          u(m === "look" ? "where_mode_look" : "where_mode_scenes"),
+        ),
+      ),
+    );
+
+  const drawScenes = (): Child[] => {
+    const ids = theme === "all" ? allSceneIds() : (SCENE_THEMES.find((t) => t.id === theme)?.ids ?? []);
+    if (!ids.includes(scene)) scene = ids[0] ?? scene;
+    const t = themeOf(scene);
+    const verse = verseById(scene);
+    const caption = t === undefined ? "" : tr(t.phrase);
+    const chipRow: Option[] = [{ id: "all", emoji: "🌈", hue: 200, name: ui.scene_all, phrase: ui.scene_all }, ...SCENE_THEMES.map((x) => ({ id: x.id, emoji: x.emoji, hue: x.hue, name: x.name, phrase: x.phrase }))];
+    return [
+      h(
+        "div",
+        { class: "where-grid" },
+        h(
+          "figure",
+          { class: "stage" },
+          pic(scene, caption, { emoji: t?.emoji ?? "🌞", hue: t?.hue ?? 200 }),
+          h("figcaption", {}, caption, verse === undefined ? "" : h("small", { class: "scene-verse" }, h("br", {}), tr(verse.text), " — ", verse.ref)),
+        ),
+        h(
+          "div",
+          { class: "controls card" },
+          chips(u("scene_theme"), chipRow, theme, () => false, (id) => { theme = id; draw(); }),
+          h(
+            "button",
+            {
+              class: "btn primary",
+              type: "button",
+              onclick: () => {
+                const next = pick(shuffle(ids.filter((x) => x !== scene)));
+                if (next !== undefined) { scene = next; draw(); }
+              },
+            },
+            "🎲 ",
+            u("surprise"),
+          ),
+          h("p", { class: "note" }, `${ids.length} ${u("scene_count")}`),
+        ),
+      ),
+      h(
+        "div",
+        { class: "thumbs scene-thumbs" },
+        ...ids.map((id) =>
+          h(
+            "button",
+            { class: `thumb${id === scene ? " on" : ""}`, type: "button", "aria-label": verseById(id)?.ref ?? id, onclick: () => { scene = id; draw(); } },
+            pic(id, verseById(id)?.ref ?? id, { emoji: "🌞", hue: 200 }),
+          ),
+        ),
+      ),
+    ];
+  };
 
   const chips = (title: string, options: readonly Option[], current: string, blocked: (id: string) => boolean, choose: (id: string) => void): HTMLElement =>
     h(
@@ -99,8 +167,13 @@ export const whereView: View = (root) => {
     const w = WEATHERS.find((x) => x.id === weather);
     if (p === undefined || o === undefined || w === undefined) return;
     const caption = tr(whereCaption(p, o, w));
+    if (mode === "scenes") {
+      fill(root, [h("h2", {}, u("nav_where")), modeTabs(), ...drawScenes()]);
+      return;
+    }
     const kids: Child[] = [
       h("h2", {}, u("nav_where")),
+      modeTabs(),
       h(
         "div",
         { class: "where-grid" },

@@ -1,5 +1,7 @@
 import { fill, getLang, h, pic, tr } from "../core";
-import type { Child } from "../core";
+import type { Child, Text } from "../core";
+import { closestPicture } from "../data/closest-picture";
+import { allSceneIds } from "../data/scenes";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
@@ -27,8 +29,8 @@ export const storiesView: View = (root, param) => {
           h(
             "a",
             { class: "card story-card", href: `#/stories/${s.id}`, style: `--hue:${s.hue}` },
-            h("span", { class: "tile-emoji", "aria-hidden": "true" }, s.emoji),
-            h("strong", {}, tr(s.title)),
+            pic(`story-${s.id}-${s.start}`, tr(s.title), { emoji: s.emoji, hue: s.hue }, "story-cover"),
+            h("strong", {}, `${s.emoji} ${tr(s.title)}`),
             h("span", {}, tr(s.blurb)),
             h("small", {}, localizedRef(s.ref)),
           ),
@@ -40,6 +42,12 @@ export const storiesView: View = (root, param) => {
   playStory(root, story);
   return undefined;
 };
+
+/** A verse picture that suits how this story ended, for the card maker. */
+function storyCardPicture(story: Story, scene: { readonly text: Text; readonly lesson?: Text }): string {
+  const found = closestPicture(`${scene.lesson?.en ?? ""} ${scene.text.en}`, story.ref);
+  return allSceneIds().includes(found) ? found : "ps118-24";
+}
 
 function playStory(root: HTMLElement, story: Story): void {
   let sceneId = story.start;
@@ -96,6 +104,7 @@ function playStory(root: HTMLElement, story: Story): void {
                 `↺ ${u("play_again")}`,
               ),
               h("a", { class: "btn", href: "#/stories" }, u("other_story")),
+              h("a", { class: "btn", href: `#/cards/${storyCardPicture(story, scene)}` }, `💌 ${u("story_card")}`),
             ),
         ),
       ),
