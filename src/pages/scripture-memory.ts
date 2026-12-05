@@ -6,10 +6,10 @@ import type { View } from "../view";
 import { accountFavourites } from "../favourites";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText } from "../bible";
 import type { BibleVersionId } from "../bible";
-import { customToVerse } from "../data/all-verses";
+import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
 import { closestPicture } from "../data/closest-picture";
 import {
-  CUSTOM_KEY, HIDDEN_KEY, MAX_CUSTOM, MAX_CUSTOM_LABEL, MAX_CUSTOM_TEXT, MAX_PASSAGE,
+  CUSTOM_KEY, DEFAULT_LABELS, HIDDEN_KEY, MAX_CUSTOM, MAX_CUSTOM_LABEL, MAX_CUSTOM_TEXT, MAX_PASSAGE,
   customId, parseCustom, parseHidden,
 } from "../data/custom-verses";
 import type { CustomVerse } from "../data/custom-verses";
@@ -190,7 +190,7 @@ export const scriptureMemoryView: View = (root, param) => {
   const customCard = (c: CustomVerse): Card => ({
     ...customToVerse(c, lang),
     picture: c.picture,
-    version: L(c.label || tr(T.yourVerse), c.label || tr(T.yourVerse), c.label || tr(T.yourVerse)),
+    version: L(c.labels.en || tr(T.yourVerse), c.labels.zh || tr(T.yourVerse), c.labels.bn || tr(T.yourVerse)),
     custom: true,
   });
   /** Every verse in the chosen deck, including hidden ones (the table lists them all). */
@@ -332,12 +332,18 @@ export const scriptureMemoryView: View = (root, param) => {
       }
       const [book0, chapter0, from0, to0, label0] = [addBook, addChapter, addFrom, addTo, label.value.trim()];
       void (async () => {
-        const english = addVersion === "bsb" ? text : (await passageText("bsb", book0, chapter0, from0, to0)) ?? text;
-        const picture = closestPicture(english, passageRef(found, chapter0, from0, to0, "en"));
-        const record: CustomVerse = {
-          id, book: book0, chapter: chapter0, from: from0, to: to0,
-          text: text.slice(0, MAX_TEXT), label: label0.slice(0, MAX_CUSTOM_LABEL), picture,
-        };
+        const texts = { en: "", zh: "", bn: "" };
+        const labels = { ...DEFAULT_LABELS };
+        for (const version of BIBLE_VERSIONS) {
+          if (version.id === addVersion) {
+            texts[version.lang] = text.slice(0, MAX_TEXT);
+            labels[version.lang] = label0.slice(0, MAX_CUSTOM_LABEL);
+          } else {
+            texts[version.lang] = (await passageText(version.id, book0, chapter0, from0, to0)) ?? "";
+          }
+        }
+        const picture = closestPicture(texts.en || text, passageRef(found, chapter0, from0, to0, "en"));
+        const record: CustomVerse = { id, book: book0, chapter: chapter0, from: from0, to: to0, texts, labels, picture };
         custom = [...custom, record];
         saveStored(CUSTOM_KEY, custom);
         verse ??= dueCards()[0];
@@ -562,6 +568,11 @@ export const scriptureMemoryView: View = (root, param) => {
   }
 
   draw();
+  void completeCustom().then((changed) => {
+    if (!changed) return;
+    custom = loadCustom();
+    if (!editing) draw();
+  });
   let previous = savedIds();
   const stop = favourites?.listen(() => {
     const current = savedIds();

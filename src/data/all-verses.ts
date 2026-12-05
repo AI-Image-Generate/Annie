@@ -1,6 +1,6 @@
-import { L, getLang, loadStored } from "../core";
+import { L, getLang, loadStored, saveStored } from "../core";
 import type { Lang } from "../core";
-import { findBook, passageRef } from "../bible";
+import { BIBLE_VERSIONS, findBook, passageRef, passageText } from "../bible";
 import { CUSTOM_KEY, parseCustom } from "./custom-verses";
 import type { CustomVerse } from "./custom-verses";
 import { VERSES } from "./verses";
@@ -15,7 +15,7 @@ export function customToVerse(c: CustomVerse, lang: Lang = getLang()): Verse {
   return {
     id: c.id,
     ref: book ? passageRef(book, c.chapter, c.from, c.to, lang) : c.id,
-    text: L(c.text, c.text, c.text),
+    text: L(c.texts.en || c.texts.zh || c.texts.bn, c.texts.zh || c.texts.en || c.texts.bn, c.texts.bn || c.texts.en || c.texts.zh),
     thought: L("", "", ""),
     emoji: "📖",
     hue: (c.chapter * 37 + c.from * 11) % 360,
@@ -39,4 +39,22 @@ export function verseOfDay(date: Date): Verse {
   const verse = list[((day % list.length) + list.length) % list.length];
   if (verse === undefined) throw new Error("No verses available");
   return verse;
+}
+
+/** Fill in any language an added verse is missing (for example verses saved before all three were kept). */
+export async function completeCustom(): Promise<boolean> {
+  const list = loadCustom();
+  let changed = false;
+  const next: CustomVerse[] = [];
+  for (const c of list) {
+    const texts = { ...c.texts };
+    for (const version of BIBLE_VERSIONS) {
+      if (texts[version.lang] !== "") continue;
+      const found = await passageText(version.id, c.book, c.chapter, c.from, c.to);
+      if (found !== null) { texts[version.lang] = found; changed = true; }
+    }
+    next.push({ ...c, texts });
+  }
+  if (changed) saveStored(CUSTOM_KEY, next);
+  return changed;
 }

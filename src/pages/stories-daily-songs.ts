@@ -3,7 +3,7 @@ import type { Child } from "../core";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
-import { allVerses, verseOfDay } from "../data/all-verses";
+import { allVerses, completeCustom, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
 import type { Sequence } from "../data/songs";
@@ -200,6 +200,7 @@ export const dailyView: View = (root) => {
     fill(root, kids);
   };
   draw();
+  void completeCustom().then((changed) => { if (changed) draw(); });
   const stop = favourites?.listen(draw);
   const refresh = (): void => favourites?.refresh();
   window.addEventListener("online", refresh);

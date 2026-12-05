@@ -1,4 +1,5 @@
 import { findBook } from "../bible";
+import type { Lang } from "../core";
 import { CLOSEST_PICTURE_NAMES } from "./closest-picture";
 
 /** A verse (or run of verses) the visitor added to Scripture Memory. Kept in this browser only. */
@@ -8,9 +9,30 @@ export interface CustomVerse {
   readonly chapter: number;
   readonly from: number;
   readonly to: number;
-  readonly text: string;
-  readonly label: string;
+  /** Wording and version label in each language; "" means not loaded yet. */
+  readonly texts: Readonly<Record<Lang, string>>;
+  readonly labels: Readonly<Record<Lang, string>>;
   readonly picture: string;
+}
+
+export const DEFAULT_LABELS: Readonly<Record<Lang, string>> = { en: "BSB", zh: "CUV", bn: "OBCV" };
+
+const LANG_IDS: readonly Lang[] = ["en", "zh", "bn"];
+
+/** Read one wording or label per language; an older single `fallback` fills English only. */
+function perLang(raw: unknown, fallback: unknown, max: number, defaults: Readonly<Record<Lang, string>> | null): Record<Lang, string> | null {
+  const out: Record<Lang, string> = { en: "", zh: "", bn: "" };
+  if (isRecord(raw)) {
+    for (const id of LANG_IDS) {
+      const value = raw[id];
+      if (typeof value === "string") out[id] = value.trim().slice(0, max);
+    }
+    return out;
+  }
+  if (typeof fallback !== "string") return null;
+  out.en = fallback.trim().slice(0, max);
+  if (defaults) { out.zh = defaults.zh; out.bn = defaults.bn; }
+  return out;
 }
 
 export const CUSTOM_KEY = "annie.scripture-memory.custom.v1";
@@ -32,21 +54,22 @@ export function parseCustom(raw: unknown): readonly CustomVerse[] | null {
   const out: CustomVerse[] = [];
   for (const item of raw as unknown[]) {
     if (!isRecord(item)) continue;
-    const { book, chapter, from, to, text, label, picture } = item;
+    const { book, chapter, from, to, picture } = item;
     if (typeof book !== "string" || typeof chapter !== "number" || typeof from !== "number" || typeof to !== "number") continue;
-    if (typeof text !== "string" || typeof label !== "string" || typeof picture !== "string") continue;
+    if (typeof picture !== "string") continue;
+    const texts = perLang(item["texts"], item["text"], MAX_CUSTOM_TEXT, null);
+    const labels = perLang(item["labels"], item["label"], MAX_CUSTOM_LABEL, DEFAULT_LABELS);
+    if (texts === null || labels === null) continue;
     const found = findBook(book);
     const count = found?.verses[chapter - 1];
     if (found === undefined || count === undefined) continue;
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > count || to - from >= MAX_PASSAGE) continue;
     const id = customId(book, chapter, from, to);
-    const cleanText = text.trim().slice(0, MAX_CUSTOM_TEXT);
-    if (seen.has(id) || cleanText === "" || out.length >= MAX_CUSTOM) continue;
+    if (seen.has(id) || LANG_IDS.every((l) => texts[l] === "") || out.length >= MAX_CUSTOM) continue;
     seen.add(id);
     out.push({
       id, book, chapter, from, to,
-      text: cleanText,
-      label: label.trim().slice(0, MAX_CUSTOM_LABEL),
+      texts, labels,
       picture: CLOSEST_PICTURE_NAMES.includes(picture) ? picture : "ps118-24",
     });
   }
