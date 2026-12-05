@@ -118,7 +118,7 @@ export const dailyView: View = (root) => {
       h(
         "div",
         { class: "daily" },
-        h("figure", { class: "stage" }, pic(`verse-${shown.id}`, shown.ref, shown)),
+        h("figure", { class: "stage" }, pic(shown.id, shown.ref, shown)),
         h(
           "div",
           { class: "card verse-card" },

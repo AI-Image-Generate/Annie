@@ -160,7 +160,7 @@ export function loadPicture(name: string, art: Art): Promise<HTMLImageElement> {
  * pictures (chosen steadily from the name) before falling back to a coloured card.
  * Set to false once every picture in the picture list exists.
  */
-export const USE_STAND_INS = true;
+export const USE_STAND_INS = false;
 const STAND_IN_COUNT = 20;
 
 function fallbackChain(name: string, art: Art): string[] {
