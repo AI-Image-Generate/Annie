@@ -1,6 +1,6 @@
 {
   "name": "annie-sunny-days",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Annie's Sunny Days: an interactive picture website (English, Chinese, Bengali).",
