@@ -211,6 +211,7 @@ interface Hymn {
   readonly title: string;
   readonly pictures: readonly { readonly image: string; readonly alt: string }[];
   readonly cues: readonly { readonly seconds: number; readonly picture: number }[];
+  readonly lyrics: readonly { readonly seconds: number; readonly lines: readonly [string, string] }[];
 }
 
 // Cue points are specific to the recordings in public/audio. Times mark sung phrases.
@@ -233,6 +234,18 @@ const ENGLISH_HYMNS: Readonly<Record<string, Hymn>> = {
       { seconds: 102, picture: 4 },
       { seconds: 126, picture: 5 },
     ],
+    lyrics: [
+      { seconds: 16, lines: ["The Lord’s my shepherd, I’ll not want.", "He makes me down to lie"] },
+      { seconds: 30, lines: ["In pastures green; he leadeth me", "The quiet waters by."] },
+      { seconds: 44, lines: ["My soul he doth restore again,", "And me to walk doth make"] },
+      { seconds: 58, lines: ["Within the paths of righteousness,", "E’en for his own name’s sake."] },
+      { seconds: 72, lines: ["Yea, though I walk in death’s dark vale,", "Yet will I fear none ill;"] },
+      { seconds: 86, lines: ["For thou art with me, and thy rod", "And staff me comfort still."] },
+      { seconds: 102, lines: ["My table thou hast furnished", "In presence of my foes;"] },
+      { seconds: 115, lines: ["My head thou dost with oil anoint,", "And my cup overflows."] },
+      { seconds: 129, lines: ["Goodness and mercy all my life", "Shall surely follow me;"] },
+      { seconds: 144, lines: ["And in God’s house forevermore", "My dwelling place shall be."] },
+    ],
   },
   "jesus-loves-me": {
     title: "Jesus Loves Me",
@@ -250,6 +263,16 @@ const ENGLISH_HYMNS: Readonly<Record<string, Hymn>> = {
       { seconds: 48, picture: 0 },
       { seconds: 67, picture: 2 },
       { seconds: 80, picture: 3 },
+    ],
+    lyrics: [
+      { seconds: 10, lines: ["Jesus loves me! This I know,", "For the Bible tells me so."] },
+      { seconds: 19, lines: ["Little ones to him belong;", "They are weak, but he is strong."] },
+      { seconds: 29, lines: ["Yes, Jesus loves me!", "Yes, Jesus loves me!"] },
+      { seconds: 38.5, lines: ["Yes, Jesus loves me!", "The Bible tells me so."] },
+      { seconds: 48, lines: ["Jesus loves me! He who died,", "Heaven’s gate to open wide;"] },
+      { seconds: 57, lines: ["He will wash away my sin,", "Let his little child come in."] },
+      { seconds: 67, lines: ["Yes, Jesus loves me!", "Yes, Jesus loves me!"] },
+      { seconds: 76.5, lines: ["Yes, Jesus loves me!", "The Bible tells me so."] },
     ],
   },
 };
@@ -297,7 +320,11 @@ function recordingPlayer(root: HTMLElement, seq: Sequence, hymn: Hymn): () => vo
     picture.loading = "eager";
     return picture;
   });
-  const syncPicture = (): void => {
+  const firstLine = h("span", {});
+  const secondLine = h("span", {});
+  const lyrics = h("p", { class: "hymn-lyrics", lang: "en" }, firstLine, secondLine);
+  let activeLyric: Hymn["lyrics"][number] | undefined;
+  const syncPresentation = (): void => {
     let index = 0;
     for (const cue of hymn.cues) {
       if (audio.currentTime < cue.seconds) break;
@@ -305,9 +332,19 @@ function recordingPlayer(root: HTMLElement, seq: Sequence, hymn: Hymn): () => vo
     }
     const picture = pictures[index];
     if (picture !== undefined && stage.firstElementChild !== picture) stage.replaceChildren(picture);
+    let lyric: Hymn["lyrics"][number] | undefined;
+    for (const cue of hymn.lyrics) {
+      if (audio.currentTime < cue.seconds) break;
+      lyric = cue;
+    }
+    if (lyric !== activeLyric) {
+      activeLyric = lyric;
+      firstLine.textContent = lyric?.lines[0] ?? "";
+      secondLine.textContent = lyric?.lines[1] ?? "";
+    }
   };
-  audio.addEventListener("timeupdate", syncPicture, events);
-  audio.addEventListener("seeked", syncPicture, events);
+  audio.addEventListener("timeupdate", syncPresentation, events);
+  audio.addEventListener("seeked", syncPresentation, events);
   const status = h("p", { class: "status", role: "status" });
   audio.addEventListener("error", () => {
     status.textContent = "The recording couldn’t load. Please reload the page to try again.";
@@ -317,13 +354,14 @@ function recordingPlayer(root: HTMLElement, seq: Sequence, hymn: Hymn): () => vo
     h("h2", {}, hymn.title),
     h("div", { class: "story-stage" }, stage, h("div", { class: "card story-text" },
       audio,
+      lyrics,
       status,
       h("p", {}, "Public-domain recording from ",
         h("a", { href: "https://www.fulllifeinchrist.org/hymns" }, "St. Peter Lutheran Church’s Hymns For Life"),
         "."),
     )),
   );
-  syncPicture();
+  syncPresentation();
   return () => {
     listeners.abort();
     audio.pause();
