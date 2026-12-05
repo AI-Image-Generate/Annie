@@ -1,4 +1,4 @@
-import { fill, h, loadStored, parseStringArray, pic, saveStored, tr } from "../core";
+import { fill, getLang, h, loadStored, parseStringArray, pic, saveStored, tr } from "../core";
 import type { Child } from "../core";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
@@ -236,7 +236,22 @@ function player(root: HTMLElement, seq: Sequence): () => void {
   let elapsed = 0;
   let playing = false;
   let audio: HTMLAudioElement | undefined;
+  // undefined = not known yet, true = a recording is playing, false = no recording: read the words aloud
+  let recording: boolean | undefined;
   const TICK = 100;
+
+  const stopVoice = (): void => {
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  };
+  const speak = (text: string): void => {
+    if (!("speechSynthesis" in window) || recording === true) return;
+    stopVoice();
+    const lang = getLang();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang === "zh" ? "zh-CN" : lang === "bn" ? "bn-BD" : "en-GB";
+    utterance.rate = 0.85;
+    window.speechSynthesis.speak(utterance);
+  };
 
   const stage = h("figure", { class: "stage" });
   const line = h("p", { class: "story-line" });
@@ -249,6 +264,7 @@ function player(root: HTMLElement, seq: Sequence): () => void {
     stage.replaceChildren(pic(slideImage(seq, index), tr(slide.lines), seq));
     line.textContent = tr(slide.lines);
     toggle.textContent = playing ? `⏸ ${u("pause")}` : `▶ ${u("play")}`;
+    if (playing) speak(tr(slide.lines));
   };
 
   const total = seq.slides.reduce((sum, s) => sum + s.seconds, 0);
@@ -264,6 +280,7 @@ function player(root: HTMLElement, seq: Sequence): () => void {
       if (index + 1 >= seq.slides.length) {
         playing = false;
         audio?.pause();
+        stopVoice();
       } else {
         index += 1;
       }
@@ -275,8 +292,13 @@ function player(root: HTMLElement, seq: Sequence): () => void {
   const ensureAudio = (): HTMLAudioElement => {
     if (audio === undefined) {
       audio = new Audio(`${import.meta.env.BASE_URL}audio/${seq.id}.mp3`);
+      audio.addEventListener("playing", () => {
+        recording = true;
+        stopVoice();
+      });
       audio.addEventListener("error", () => {
-        audio = undefined; // no recording yet: pictures and words still play
+        audio = undefined; // no recording yet: the words are read aloud instead
+        recording = false;
       });
     }
     return audio;
@@ -288,7 +310,10 @@ function player(root: HTMLElement, seq: Sequence): () => void {
       index = 0;
     }
     if (playing) void ensureAudio().play().catch(() => undefined);
-    else audio?.pause();
+    else {
+      audio?.pause();
+      stopVoice();
+    }
     show();
   });
 
@@ -300,6 +325,7 @@ function player(root: HTMLElement, seq: Sequence): () => void {
       elapsed = 0;
       bar.style.width = "0%";
       if (audio !== undefined) audio.currentTime = 0;
+      stopVoice();
       show();
     },
   }, `↺ ${u("restart")}`);
@@ -313,5 +339,6 @@ function player(root: HTMLElement, seq: Sequence): () => void {
   return () => {
     window.clearInterval(timer);
     audio?.pause();
+    stopVoice();
   };
 }
