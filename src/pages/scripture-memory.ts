@@ -206,7 +206,7 @@ export const scriptureMemoryView: View = (root, param) => {
     const due = (verse: Verse): number => reviews[keyOf(verse)]?.due ?? 0;
     return cards().filter((verse) => due(verse) <= now).sort((a, b) => due(a) - due(b));
   };
-  let verse: Card | undefined = cards().find((v) => v.id === param) ?? dueCards()[0];
+  let verse: Card | undefined = cards().find((v) => v.id === param) ?? dueCards()[0] ?? cards()[0];
   let revealed = false;
   let editing = false;
   let message = "";
