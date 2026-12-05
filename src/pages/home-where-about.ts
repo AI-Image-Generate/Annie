@@ -20,6 +20,7 @@ export const FEATURES: readonly Feature[] = [
   { route: "where", nav: "nav_where", emoji: "🏖️", hue: 195, blurb: "blurb_where" },
   { route: "stories", nav: "nav_stories", emoji: "📖", hue: 30, blurb: "blurb_stories" },
   { route: "daily", nav: "nav_daily", emoji: "🌅", hue: 45, blurb: "blurb_daily" },
+  { route: "memory", nav: "nav_memory", emoji: "🧠", hue: 205, blurb: "blurb_memory" },
   { route: "games", nav: "nav_games", emoji: "🎮", hue: 270, blurb: "blurb_games" },
   { route: "songs", nav: "nav_songs", emoji: "🎶", hue: 140, blurb: "blurb_songs" },
   { route: "cards", nav: "nav_cards", emoji: "💌", hue: 330, blurb: "blurb_cards" },

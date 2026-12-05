@@ -5,6 +5,7 @@ import type { UiKey } from "./ui-text";
 import { validateStories, STORIES } from "./data/stories";
 import { FEATURES, aboutView, homeView, whereView } from "./pages/home-where-about";
 import { dailyView, songsView, storiesView } from "./pages/stories-daily-songs";
+import { scriptureMemoryView } from "./pages/scripture-memory";
 import { cardsView, gamesView, jarView } from "./pages/games-cards-jar";
 import { authPage } from "./pages/auth-page";
 import type { AuthMode } from "./pages/auth-page";
@@ -17,6 +18,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   where: whereView,
   stories: storiesView,
   daily: dailyView,
+  memory: scriptureMemoryView,
   games: gamesView,
   songs: songsView,
   cards: cardsView,
