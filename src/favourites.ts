@@ -1,10 +1,9 @@
 import { getSession, signedInEmail } from "./auth";
 import { loadStored, parseStringArray, saveStored } from "./core";
-import { VERSES } from "./data/verses";
+import { knownVerseIds } from "./data/all-verses";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config";
 
 const legacyKey = "annie.favourites";
-const verseIds = new Set(VERSES.map(({ id }) => id));
 
 interface SavedFavourites {
   readonly remote: readonly string[];
@@ -16,6 +15,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function parseSaved(value: unknown): SavedFavourites | null {
+  const verseIds = knownVerseIds();
   if (!record(value) || !record(value["pending"])) return null;
   const remote = parseStringArray(value["remote"]);
   if (remote === null) return null;
@@ -40,6 +40,7 @@ class FavouriteStore {
     this.key = `annie.favourites.account.${email.toLowerCase()}`;
     this.saved = loadStored(this.key, parseSaved, blank);
     const legacy = loadStored(legacyKey, parseStringArray, []);
+    const verseIds = knownVerseIds();
     if (legacy.length > 0) {
       const pending = { ...this.saved.pending };
       for (const id of legacy) {
@@ -87,6 +88,7 @@ class FavouriteStore {
     if (signedInEmail() !== this.email) return;
     const session = await getSession();
     if (session?.email !== this.email || signedInEmail() !== this.email) return;
+    const verseIds = knownVerseIds();
     const endpoint = `${SUPABASE_URL}/rest/v1/verse_favourites`;
     const headers = {
       apikey: SUPABASE_PUBLISHABLE_KEY,

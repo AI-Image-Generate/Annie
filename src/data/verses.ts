@@ -8,6 +8,8 @@ export interface Verse {
   readonly thought: Text;
   readonly emoji: string;
   readonly hue: number;
+  /** Picture file name when it differs from the id (verses the visitor added). */
+  readonly picture?: string;
 }
 
 // English: Berean Standard Bible (BSB, public domain; https://berean.bible/terms.htm). Chinese: Chinese Union Version (public domain).
@@ -92,12 +94,3 @@ export const VERSES: readonly Verse[] = [
     thought: L("Be a lighthouse for someone today.", "今天,做别人的灯塔。", "আজ কারও জন্য আলোকবর্তিকা হও।"),
   },
 ];
-
-/** The verse for a given calendar day (changes at local midnight). */
-export function verseOfDay(date: Date): Verse {
-  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-  const index = ((day % VERSES.length) + VERSES.length) % VERSES.length;
-  const verse = VERSES[index];
-  if (verse === undefined) throw new Error("No verses available");
-  return verse;
-}

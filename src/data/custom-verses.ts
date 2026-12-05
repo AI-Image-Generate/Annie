@@ -21,7 +21,7 @@ export const MAX_CUSTOM_TEXT = 2000;
 export const MAX_CUSTOM_LABEL = 40;
 
 export const customId = (book: string, chapter: number, from: number, to: number): string =>
-  `c-${book}-${chapter}-${from}-${to}`;
+  `c-${book.toLowerCase()}-${chapter}-${from}-${to}`;
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
 

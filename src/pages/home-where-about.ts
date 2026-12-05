@@ -2,7 +2,7 @@ import { fill, h, pic, shuffle, pick, tr } from "../core";
 import type { Child } from "../core";
 import { u } from "../ui-text";
 import type { UiKey } from "../ui-text";
-import { verseOfDay } from "../data/verses";
+import { verseOfDay } from "../data/all-verses";
 import { OUTFITS, PLACES, WEATHERS, allCombos, isAllowed, whereArt, whereCaption, whereImage } from "../data/where";
 import type { Option } from "../data/where";
 import { VERSION } from "../version";

@@ -3,7 +3,7 @@ import type { Child } from "../core";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
-import { VERSES, verseOfDay } from "../data/verses";
+import { allVerses, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
 import type { Sequence } from "../data/songs";
@@ -114,7 +114,8 @@ export const dailyView: View = (root) => {
   const draw = (): void => {
     if (!mounted) return;
     const isFav = favourites?.has(shown.id) ?? false;
-    const saved = VERSES.filter((verse) => favourites?.has(verse.id));
+    const verses = allVerses();
+    const saved = verses.filter((verse) => favourites?.has(verse.id));
     const selectVerse = (verse: Verse): void => {
       shown = verse;
       message = "";
@@ -126,14 +127,14 @@ export const dailyView: View = (root) => {
       h(
         "div",
         { class: "daily" },
-        h("figure", { class: "stage" }, pic(shown.id, shown.ref, shown)),
+        h("figure", { class: "stage" }, pic(shown.picture ?? shown.id, shown.ref, shown)),
         h(
           "div",
           { class: "card verse-card" },
           h("small", {}, shown.id === verseOfDay(new Date()).id ? u("verse_today") : shown.ref),
           h("blockquote", {}, tr(shown.text)),
           h("cite", { tabindex: -1 }, shown.ref),
-          h("p", { class: "thought" }, `🌟 ${tr(shown.thought)}`),
+          tr(shown.thought) === "" ? null : h("p", { class: "thought" }, `🌟 ${tr(shown.thought)}`),
           h(
             "div",
             { class: "row" },
@@ -181,7 +182,7 @@ export const dailyView: View = (root) => {
       h(
         "div",
         { class: "archive" },
-        ...VERSES.map((v) =>
+        ...verses.map((v) =>
           h(
             "button",
             {

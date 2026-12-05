@@ -6,6 +6,7 @@ import type { View } from "../view";
 import { accountFavourites } from "../favourites";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText } from "../bible";
 import type { BibleVersionId } from "../bible";
+import { customToVerse } from "../data/all-verses";
 import { closestPicture } from "../data/closest-picture";
 import {
   CUSTOM_KEY, HIDDEN_KEY, MAX_CUSTOM, MAX_CUSTOM_LABEL, MAX_CUSTOM_TEXT, MAX_PASSAGE,
@@ -186,25 +187,18 @@ export const scriptureMemoryView: View = (root, param) => {
   let reviews: Reviews = loadStored(REVIEW_KEY, (raw) => parseReviews(raw, knownIds()), {});
   const keyOf = (verse: Verse): string => editKey(verse.id, lang);
   const builtIn = (v: Verse): Card => ({ ...v, picture: v.id, version: T.defaultVersion, custom: false });
-  const customCard = (c: CustomVerse): Card => {
-    const book = findBook(c.book);
-    return {
-      id: c.id,
-      ref: book ? passageRef(book, c.chapter, c.from, c.to, lang) : c.id,
-      text: L(c.text, c.text, c.text),
-      thought: L("", "", ""),
-      emoji: "📖",
-      hue: (c.chapter * 37 + c.from * 11) % 360,
-      picture: c.picture,
-      version: L(c.label || tr(T.yourVerse), c.label || tr(T.yourVerse), c.label || tr(T.yourVerse)),
-      custom: true,
-    };
-  };
+  const customCard = (c: CustomVerse): Card => ({
+    ...customToVerse(c, lang),
+    picture: c.picture,
+    version: L(c.label || tr(T.yourVerse), c.label || tr(T.yourVerse), c.label || tr(T.yourVerse)),
+    custom: true,
+  });
   /** Every verse in the chosen deck, including hidden ones (the table lists them all). */
   const deckAll = (): readonly Card[] => {
     const all = [...VERSES.map(builtIn), ...custom.map(customCard)];
     return favouriteDeck ? all.filter((card) => favourites?.has(card.id)) : all;
   };
+  const savedIds = (): string => [...VERSES, ...custom].filter((card) => favourites?.has(card.id)).map((card) => card.id).join(",");
   /** The verses that are tested: the deck without hidden verses. */
   const cards = (): readonly Card[] => deckAll().filter((card) => !hidden.has(card.id));
   const dueCards = (): Card[] => {
@@ -416,7 +410,7 @@ export const scriptureMemoryView: View = (root, param) => {
           h("td", {}, h("input", {
             type: "checkbox",
             checked: favourites?.has(card.id) ?? false,
-            disabled: favourites === null || card.custom,
+            disabled: favourites === null,
             "aria-label": `${tr(T.favouriteDeck)} · ${card.ref}`,
             onchange: () => favourites?.toggle(card.id),
           })),
@@ -568,9 +562,9 @@ export const scriptureMemoryView: View = (root, param) => {
   }
 
   draw();
-  let previous = VERSES.filter((card) => favourites?.has(card.id)).map((card) => card.id).join(",");
+  let previous = savedIds();
   const stop = favourites?.listen(() => {
-    const current = VERSES.filter((card) => favourites.has(card.id)).map((card) => card.id).join(",");
+    const current = savedIds();
     if (current === previous) return;
     previous = current;
     if (editing) return;
