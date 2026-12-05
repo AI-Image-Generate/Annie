@@ -11,10 +11,13 @@ export interface Session {
   readonly email: string;
 }
 
+export type FailCode = "bad_login" | "exists" | "weak" | "rate" | "not_confirmed" | "network" | "other";
+
 export type AuthResult =
   | { readonly ok: true; readonly session: Session | null }
-  | { readonly ok: false; readonly code: "bad_login" | "exists" | "weak" | "network" | "other"; readonly detail: string };
+  | { readonly ok: false; readonly code: FailCode; readonly detail: string };
 
+export const MIN_PASSWORD = 8;
 const KEY = "annie.session";
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
@@ -47,19 +50,22 @@ function sessionFromReply(raw: unknown, fallbackEmail: string): Session | null {
   };
 }
 
-function errorText(raw: unknown): string {
+function field(raw: unknown, names: readonly string[]): string {
   if (!isRecord(raw)) return "";
-  for (const field of ["msg", "error_description", "message", "error"]) {
-    const value = raw[field];
+  for (const name of names) {
+    const value = raw[name];
     if (typeof value === "string") return value;
   }
   return "";
 }
 
-async function call(path: string, body: unknown, accessToken?: string): Promise<{ status: number; json: unknown }> {
-  const headers: Record<string, string> = { apikey: SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" };
+async function call(method: "POST" | "PUT" | "GET", path: string, body?: unknown, accessToken?: string): Promise<{ status: number; json: unknown }> {
+  const headers: Record<string, string> = { apikey: SUPABASE_PUBLISHABLE_KEY };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   if (accessToken !== undefined) headers["Authorization"] = `Bearer ${accessToken}`;
-  const response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  const init: RequestInit = { method, headers };
+  if (body !== undefined) init.body = JSON.stringify(body);
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, init);
   let json: unknown = null;
   try {
     json = await response.json();
@@ -69,19 +75,24 @@ async function call(path: string, body: unknown, accessToken?: string): Promise<
   return { status: response.status, json };
 }
 
-function failure(status: number, json: unknown): AuthResult {
-  const detail = errorText(json);
+function failure(json: unknown): AuthResult {
+  const code = field(json, ["error_code", "code"]);
+  const detail = field(json, ["msg", "error_description", "message", "error"]);
   const lower = detail.toLowerCase();
-  if (lower.includes("invalid login") || lower.includes("invalid credentials")) return { ok: false, code: "bad_login", detail };
-  if (lower.includes("already registered") || lower.includes("already been registered")) return { ok: false, code: "exists", detail };
-  if (lower.includes("password") && (lower.includes("least") || lower.includes("weak") || lower.includes("short"))) return { ok: false, code: "weak", detail };
-  return { ok: false, code: status === 0 ? "network" : "other", detail };
+  if (code === "invalid_credentials" || lower.includes("invalid login")) return { ok: false, code: "bad_login", detail };
+  if (code === "email_not_confirmed") return { ok: false, code: "not_confirmed", detail };
+  if (code === "user_already_exists" || lower.includes("already registered")) return { ok: false, code: "exists", detail };
+  if (code === "weak_password" || (lower.includes("password") && (lower.includes("least") || lower.includes("weak")))) return { ok: false, code: "weak", detail };
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit") return { ok: false, code: "rate", detail };
+  return { ok: false, code: "other", detail };
 }
+
+const okReply = (status: number): boolean => status >= 200 && status < 300;
 
 export async function signUp(email: string, password: string): Promise<AuthResult> {
   try {
-    const { status, json } = await call("signup", { email, password });
-    if (status < 200 || status >= 300) return failure(status, json);
+    const { status, json } = await call("POST", "signup", { email, password });
+    if (!okReply(status)) return failure(json);
     const session = sessionFromReply(json, email);
     if (session !== null) saveStored(KEY, session);
     return { ok: true, session }; // null session means the project still wants email confirmation
@@ -92,8 +103,8 @@ export async function signUp(email: string, password: string): Promise<AuthResul
 
 export async function signIn(email: string, password: string): Promise<AuthResult> {
   try {
-    const { status, json } = await call("token?grant_type=password", { email, password });
-    if (status < 200 || status >= 300) return failure(status, json);
+    const { status, json } = await call("POST", "token?grant_type=password", { email, password });
+    if (!okReply(status)) return failure(json);
     const session = sessionFromReply(json, email);
     if (session === null) return { ok: false, code: "other", detail: "" };
     saveStored(KEY, session);
@@ -112,9 +123,57 @@ export async function signOut(): Promise<void> {
   }
   if (session === null) return;
   try {
-    await call("logout", {}, session.accessToken);
+    await call("POST", "logout", {}, session.accessToken);
   } catch {
     // offline: the local sign-out already happened
+  }
+}
+
+/** Ask Supabase to email a password-reset link that comes back to this site. */
+export async function requestReset(email: string): Promise<AuthResult> {
+  try {
+    const back = encodeURIComponent(`${location.origin}${location.pathname}`);
+    const { status, json } = await call("POST", `recover?redirect_to=${back}`, { email });
+    return okReply(status) ? { ok: true, session: null } : failure(json);
+  } catch {
+    return { ok: false, code: "network", detail: "" };
+  }
+}
+
+/** Save a new password for the signed-in (recovery) session. */
+export async function setNewPassword(password: string): Promise<AuthResult> {
+  const session = await getSession();
+  if (session === null) return { ok: false, code: "other", detail: "" };
+  try {
+    const { status, json } = await call("PUT", "user", { password }, session.accessToken);
+    return okReply(status) ? { ok: true, session } : failure(json);
+  } catch {
+    return { ok: false, code: "network", detail: "" };
+  }
+}
+
+/**
+ * A reset email returns to the site as `#access_token=...&type=recovery`. Take that over, store the
+ * session, and put the address back to `#/`. "expired" means the link was bad or old.
+ */
+export async function consumeRecoveryLink(): Promise<"recovery" | "expired" | null> {
+  const hash = location.hash;
+  const isLink = hash.startsWith("#access_token=") || hash.startsWith("#error=");
+  if (!isLink) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  history.replaceState(null, "", `${location.pathname}${location.search}#/`);
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  const expiresIn = Number(params.get("expires_in"));
+  if (params.get("type") !== "recovery" || accessToken === null || refreshToken === null || !Number.isFinite(expiresIn)) return "expired";
+  try {
+    const { status, json } = await call("GET", "user", undefined, accessToken);
+    const email = okReply(status) ? field(json, ["email"]) : "";
+    if (email === "") return "expired";
+    saveStored(KEY, { accessToken, refreshToken, expiresAt: Math.floor(Date.now() / 1000) + expiresIn, email } satisfies Session);
+    return "recovery";
+  } catch {
+    return "expired";
   }
 }
 
@@ -124,8 +183,8 @@ export async function getSession(): Promise<Session | null> {
   if (session === null) return null;
   if (session.expiresAt - 60 > Date.now() / 1000) return session;
   try {
-    const { status, json } = await call("token?grant_type=refresh_token", { refresh_token: session.refreshToken });
-    const renewed = status >= 200 && status < 300 ? sessionFromReply(json, session.email) : null;
+    const { status, json } = await call("POST", "token?grant_type=refresh_token", { refresh_token: session.refreshToken });
+    const renewed = okReply(status) ? sessionFromReply(json, session.email) : null;
     if (renewed === null) {
       await signOut();
       return null;
@@ -137,7 +196,7 @@ export async function getSession(): Promise<Session | null> {
   }
 }
 
-/** Instant, no-network check used to label the header button. */
+/** Instant, no-network check used to decide whether to show the sign-in page. */
 export function signedInEmail(): string | null {
   return loadStored<Session | null>(KEY, parseSession, null)?.email ?? null;
 }

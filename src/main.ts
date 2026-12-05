@@ -6,8 +6,9 @@ import { validateStories, STORIES } from "./data/stories";
 import { FEATURES, aboutView, homeView, whereView } from "./pages/home-where-about";
 import { dailyView, songsView, storiesView } from "./pages/stories-daily-songs";
 import { cardsView, gamesView, jarView } from "./pages/games-cards-jar";
-import { accountView } from "./pages/account";
-import { signedInEmail } from "./auth";
+import { authPage } from "./pages/auth-page";
+import type { AuthMode } from "./pages/auth-page";
+import { consumeRecoveryLink, getSession, signOut, signedInEmail } from "./auth";
 import { VERSION } from "./version";
 import type { View } from "./view";
 
@@ -21,7 +22,6 @@ const VIEWS: Readonly<Record<string, View>> = {
   cards: cardsView,
   jar: jarView,
   about: aboutView,
-  account: accountView,
 };
 
 interface NavItem {
@@ -36,10 +36,37 @@ const NAV: readonly NavItem[] = [
 ];
 
 let cleanup: (() => void) | undefined;
+/** Sign-in page state: which form is showing, and a message to show on it. */
+let authMode: AuthMode = "signin";
+let authNotice = "";
+/** True after the visitor follows a reset-password email link, until they choose a new password. */
+let recovering = false;
 
 function parseRoute(): { path: string; param: string | undefined } {
   const parts = location.hash.replace(/^#\/?/, "").split("/");
   return { path: parts[0] ?? "", param: parts[1] };
+}
+
+function langSwitch(): HTMLElement {
+  return h(
+    "div",
+    { class: "langs", role: "group", "aria-label": "Language" },
+    ...LANGS.map((l) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: `lang${l.id === getLang() ? " on" : ""}`,
+          "aria-pressed": String(l.id === getLang()),
+          onclick: () => {
+            setLang(l.id);
+            render();
+          },
+        },
+        l.label,
+      ),
+    ),
+  );
 }
 
 function render(): void {
@@ -47,6 +74,30 @@ function render(): void {
   cleanup = undefined;
   const app = document.getElementById("app");
   if (app === null) throw new Error("Missing #app element");
+
+  // The site opens only for signed-in visitors; everyone else sees the sign-in page.
+  if (signedInEmail() === null || recovering) {
+    app.replaceChildren(
+      authPage({
+        mode: recovering ? "recovery" : authMode,
+        notice: authNotice,
+        langs: langSwitch(),
+        onModeChange: (mode) => {
+          authMode = mode;
+          authNotice = "";
+        },
+        onSignedIn: () => {
+          recovering = false;
+          authMode = "signin";
+          authNotice = "";
+          location.hash = "#/";
+          render();
+        },
+      }),
+    );
+    return;
+  }
+
   const { path, param } = parseRoute();
   const main = h("main", { class: "view", id: "view", tabindex: -1 });
 
@@ -54,26 +105,23 @@ function render(): void {
     "header",
     { class: "top" },
     h("a", { class: "brand", href: "#/" }, h("span", { "aria-hidden": "true" }, "🌊"), h("span", {}, u("siteName"))),
-    h("a", { class: "acct-link", href: "#/account" }, `👤 ${signedInEmail() === null ? u("acct_head_in") : u("acct_head_out")}`),
     h(
-      "div",
-      { class: "langs", role: "group", "aria-label": "Language" },
-      ...LANGS.map((l) =>
-        h(
-          "button",
-          {
-            type: "button",
-            class: `lang${l.id === getLang() ? " on" : ""}`,
-            "aria-pressed": String(l.id === getLang()),
-            onclick: () => {
-              setLang(l.id);
-              render();
-            },
-          },
-          l.label,
-        ),
-      ),
+      "button",
+      {
+        class: "acct-link",
+        type: "button",
+        title: signedInEmail() ?? "",
+        onclick: () => {
+          void signOut().then(() => {
+            authMode = "signin";
+            authNotice = "";
+            render();
+          });
+        },
+      },
+      `👤 ${u("auth_signout")}`,
     ),
+    langSwitch(),
   );
 
   const nav = h(
@@ -100,4 +148,20 @@ window.addEventListener("hashchange", () => {
   render();
   window.scrollTo({ top: 0 });
 });
-render();
+
+// Start: take over a password-reset link if the visitor came from one, then draw the page.
+void consumeRecoveryLink().then((link) => {
+  if (link === "recovery") recovering = true;
+  if (link === "expired") {
+    authMode = "forgot";
+    authNotice = u("auth_link_expired");
+  }
+  const wasSignedIn = signedInEmail() !== null;
+  render();
+  // Quietly renew the sign-in; if it can no longer be renewed, show the sign-in page.
+  if (wasSignedIn) {
+    void getSession().then((session) => {
+      if (session === null) render();
+    });
+  }
+});
