@@ -1,6 +1,7 @@
 import { L, getLang, loadStored, saveStored } from "../core";
 import type { Lang } from "../core";
 import { BIBLE_VERSIONS, findBook, passageRef, passageText } from "../bible";
+import { noteChange } from "../memory-sync";
 import { CUSTOM_KEY, parseCustom } from "./custom-verses";
 import type { CustomVerse } from "./custom-verses";
 import { VERSES } from "./verses";
@@ -55,6 +56,9 @@ export async function completeCustom(): Promise<boolean> {
     }
     next.push({ ...c, texts });
   }
-  if (changed) saveStored(CUSTOM_KEY, next);
+  if (changed) {
+    saveStored(CUSTOM_KEY, next);
+    noteChange();
+  }
   return changed;
 }

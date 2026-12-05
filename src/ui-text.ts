@@ -13,7 +13,7 @@ export const ui = {
   nav_daily: L("Daily verse", "每日经文", "দৈনিক পদ"),
   save_favourite: L("Save to favourites", "加入收藏", "প্রিয় পদে সংরক্ষণ করুন"),
   saved_verses: L("Saved favourites", "已收藏的经文", "সংরক্ষিত প্রিয় পদ"),
-  review_favourites: L("Review favourites", "复习收藏经文", "প্রিয় পদ অনুশীলন করুন"),
+  review_favourites: L("Review Scripture", "复习经文", "বাইবেলের পদ অনুশীলন করুন"),
   saved_verses_empty: L("Tap the heart on a verse to save it here.", "点击经文旁的爱心即可收藏。", "এখানে রাখতে পদের পাশে হৃদয় চিহ্নে চাপ দিন।"),
   favourites_waiting: L(
     "Favourites are saved on this device and will sync when the connection returns.",

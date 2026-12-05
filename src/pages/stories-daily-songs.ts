@@ -4,6 +4,7 @@ import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
 import { localizedRef } from "../bible";
+import { unhideVerse } from "../memory-sync";
 import { allVerses, completeCustom, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
@@ -146,7 +147,10 @@ export const dailyView: View = (root) => {
                 type: "button",
                 disabled: favourites === null,
                 "aria-pressed": String(isFav),
-                onclick: () => favourites?.toggle(shown.id),
+                onclick: () => {
+                  favourites?.toggle(shown.id);
+                  if (favourites?.has(shown.id) === true) unhideVerse(shown.id);
+                },
               },
               isFav ? `♥ ${u("favourited")}` : `♡ ${u("save_favourite")}`,
             ),
@@ -177,7 +181,7 @@ export const dailyView: View = (root) => {
           : h("div", { class: "archive" }, ...saved.map((verse) =>
               h("button", { class: "mini", type: "button", onclick: () => selectVerse(verse) },
                 h("span", { "aria-hidden": "true" }, "♥"), h("small", {}, verse.ref)))),
-        h("a", { class: "btn", href: "#/memory/favourites" }, u("review_favourites")),
+        h("a", { class: "btn", href: "#/memory" }, u("review_favourites")),
       ),
       h("h3", {}, u("archive")),
       h(

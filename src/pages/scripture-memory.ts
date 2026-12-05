@@ -4,6 +4,7 @@ import { VERSES } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
+import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, syncMemory } from "../memory-sync";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
 import type { BibleVersionId } from "../bible";
 import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
@@ -14,7 +15,7 @@ import {
 } from "../data/custom-verses";
 import type { CustomVerse } from "../data/custom-verses";
 
-const STORE_KEY = "annie.scripture-memory.v1";
+const STORE_KEY = EDITS_KEY;
 const MAX_TEXT = MAX_CUSTOM_TEXT;
 
 /** A verse as the deck shows it: a built-in verse or one the visitor added. */
@@ -131,7 +132,7 @@ function parseEdits(raw: unknown, ids: ReadonlySet<string>): Edits | null {
 }
 
 
-const REVIEW_KEY = "annie.scripture-memory.reviews.v1";
+const REVIEW_KEY = REVIEWS_KEY;
 const MINUTE = 60_000;
 const DAY = 1440 * MINUTE;
 const MAX_INTERVAL = 365 * DAY;
@@ -178,7 +179,6 @@ function nextInterval(rating: Rating, previous: number): number {
 export const scriptureMemoryView: View = (root, param) => {
   const lang = getLang();
   const favourites = accountFavourites();
-  let favouriteDeck = param === "favourites";
   let tableOpen = false;
   let custom: readonly CustomVerse[] = loadStored(CUSTOM_KEY, parseCustom, []);
   let hidden: ReadonlySet<string> = loadStored(HIDDEN_KEY, parseHidden, new Set<string>());
@@ -195,12 +195,13 @@ export const scriptureMemoryView: View = (root, param) => {
   });
   /** Every verse in the chosen deck, including hidden ones (the table lists them all). */
   const deckAll = (): readonly Card[] => {
-    const all = [...VERSES.map(builtIn), ...custom.map(customCard)];
-    return favouriteDeck ? all.filter((card) => favourites?.has(card.id)) : all;
+    return [...VERSES.map(builtIn), ...custom.map(customCard)];
   };
   const savedIds = (): string => [...VERSES, ...custom].filter((card) => favourites?.has(card.id)).map((card) => card.id).join(",");
+  /** A favourite is never hidden. */
+  const isHidden = (id: string): boolean => hidden.has(id) && !(favourites?.has(id) ?? false);
   /** The verses that are tested: the deck without hidden verses. */
-  const cards = (): readonly Card[] => deckAll().filter((card) => !hidden.has(card.id));
+  const cards = (): readonly Card[] => deckAll().filter((card) => !isHidden(card.id));
   const dueCards = (): Card[] => {
     const now = Date.now();
     const due = (verse: Verse): number => reviews[keyOf(verse)]?.due ?? 0;
@@ -238,9 +239,11 @@ export const scriptureMemoryView: View = (root, param) => {
     edits = next;
     drafts.delete(key);
     saveStored(STORE_KEY, edits);
+    noteChange();
     if ((text || standard) !== oldText && reviews[key]) {
       delete reviews[key];
       saveStored(REVIEW_KEY, reviews);
+      noteChange();
     }
   }
 
@@ -346,6 +349,7 @@ export const scriptureMemoryView: View = (root, param) => {
         const record: CustomVerse = { id, book: book0, chapter: chapter0, from: from0, to: to0, texts, labels, picture };
         custom = [...custom, record];
         saveStored(CUSTOM_KEY, custom);
+        noteChange();
         verse ??= dueCards()[0];
         addMessage = tr(T.added);
         tableOpen = true;
@@ -396,21 +400,22 @@ export const scriptureMemoryView: View = (root, param) => {
           saveWording(card, "", "");
           updateRow(tr(T.restored), "reset");
         } }, tr(T.restore));
-        const isHidden = hidden.has(card.id);
-        const toggleHidden = h("button", { type: "button", class: "btn", "data-deck-action": `hide-${card.id}`, onclick: () => {
+        const rowHidden = isHidden(card.id);
+        const toggleHidden = h("button", { type: "button", class: "btn", disabled: favourites?.has(card.id) ?? false, "data-deck-action": `hide-${card.id}`, onclick: () => {
           const next = new Set(hidden);
-          if (isHidden) next.delete(card.id);
+          if (rowHidden) next.delete(card.id);
           else next.add(card.id);
           hidden = next;
           saveStored(HIDDEN_KEY, [...hidden]);
-          if (verse?.id === card.id && !isHidden) {
+          noteChange();
+          if (verse?.id === card.id && !rowHidden) {
             verse = dueCards()[0] ?? cards()[0];
             revealed = false;
           }
-          updateRow(isHidden ? tr(T.shown) : tr(T.hidden), "hide");
-        } }, isHidden ? tr(T.unhide) : tr(T.hide));
-        return h("tr", { class: isHidden ? "memory-hidden" : "" },
-          h("th", { scope: "row" }, card.ref, isHidden ? h("small", { class: "note" }, ` ${tr(T.hiddenNote)}`) : null),
+          updateRow(rowHidden ? tr(T.shown) : tr(T.hidden), "hide");
+        } }, rowHidden ? tr(T.unhide) : tr(T.hide));
+        return h("tr", { class: rowHidden ? "memory-hidden" : "" },
+          h("th", { scope: "row" }, card.ref, rowHidden ? h("small", { class: "note" }, ` ${tr(T.hiddenNote)}`) : null),
           h("td", {}, wording),
           h("td", {}, label),
           h("td", {}, h("input", {
@@ -418,7 +423,16 @@ export const scriptureMemoryView: View = (root, param) => {
             checked: favourites?.has(card.id) ?? false,
             disabled: favourites === null,
             "aria-label": `${tr(T.favouriteDeck)} · ${card.ref}`,
-            onchange: () => favourites?.toggle(card.id),
+            onchange: () => {
+              favourites?.toggle(card.id);
+              if (favourites?.has(card.id) && hidden.has(card.id)) {
+                const next = new Set(hidden);
+                next.delete(card.id);
+                hidden = next;
+                saveStored(HIDDEN_KEY, [...hidden]);
+                noteChange();
+              }
+            },
           })),
           h("td", {},
             h("button", { type: "button", class: "btn", "data-deck-action": `save-${card.id}`, onclick: () => {
@@ -437,7 +451,7 @@ export const scriptureMemoryView: View = (root, param) => {
 
   function draw(focus?: "prompt" | "answer" | "edit"): void {
     const due = dueCards();
-    if (verse && (hidden.has(verse.id) || (favouriteDeck && !favourites?.has(verse.id)))) {
+    if (verse && isHidden(verse.id)) {
       verse = due[0] ?? cards()[0];
       revealed = false;
     }
@@ -450,20 +464,12 @@ export const scriptureMemoryView: View = (root, param) => {
     },
     h("option", { value: "", disabled: true, selected: !verse }, tr(T.choose)),
     ...cards().map((v) => h("option", { value: v.id, selected: v.id === verse?.id }, v.ref)));
-    const deck = h("select", { "aria-label": tr(T.deck), onchange: () => {
-      favouriteDeck = deck.value === "favourites";
-      choose(dueCards()[0] ?? cards()[0]);
-      root.querySelector("select")?.focus();
-    } },
-    h("option", { value: "all", selected: !favouriteDeck }, tr(T.allDeck)),
-    h("option", { value: "favourites", selected: favouriteDeck }, tr(T.favouriteDeck)));
 
     const section = h("section", { class: "memory-review" });
     root.replaceChildren(
       h("h2", {}, tr(T.title)),
       h("p", { class: "lead" }, tr(T.intro)),
       h("div", { class: "row memory-toolbar" },
-        h("label", {}, tr(T.deck), deck),
         h("label", {}, tr(T.choose), picker),
         h("span", { class: "note" }, tr(T.due).replace("{n}", String(due.length))),
         due.length > 0 && verse?.id !== due[0]?.id
@@ -506,6 +512,7 @@ export const scriptureMemoryView: View = (root, param) => {
         onclick: () => {
           reviews = { ...reviews, [key]: { due: Date.now() + interval, interval } };
           saveStored(REVIEW_KEY, reviews);
+          noteChange();
           choose(dueCards()[0], true);
         },
       }, tr(T[rating]), h("small", {}, delay));
@@ -579,17 +586,27 @@ export const scriptureMemoryView: View = (root, param) => {
     if (current === previous) return;
     previous = current;
     if (editing) return;
-    if (favouriteDeck && !verse) {
-      verse = dueCards()[0] ?? cards()[0];
-    }
+    if (!verse) verse = dueCards()[0] ?? cards()[0];
     draw();
   });
-  const refresh = (): void => favourites?.refresh();
+  const refresh = (): void => {
+    favourites?.refresh();
+    void syncMemory();
+  };
+  const stopSync = onMemoryReplaced(() => {
+    custom = loadStored(CUSTOM_KEY, parseCustom, []);
+    hidden = loadStored(HIDDEN_KEY, parseHidden, new Set<string>());
+    edits = loadStored(STORE_KEY, (raw) => parseEdits(raw, knownIds()), {});
+    reviews = loadStored(REVIEW_KEY, (raw) => parseReviews(raw, knownIds()), {});
+    if (verse !== undefined && !cards().some((card) => card.id === verse?.id)) verse = dueCards()[0] ?? cards()[0];
+    if (!editing) draw();
+  });
   window.addEventListener("focus", refresh);
   window.addEventListener("online", refresh);
   refresh();
   return () => {
     stop?.();
+    stopSync();
     window.removeEventListener("focus", refresh);
     window.removeEventListener("online", refresh);
   };
