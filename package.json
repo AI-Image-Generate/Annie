@@ -1,6 +1,6 @@
 {
   "name": "annie-bible-journey",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "private": true,
   "type": "module",
   "description": "Annie's Bible Journey: an interactive picture website (English, Chinese, Bengali).",

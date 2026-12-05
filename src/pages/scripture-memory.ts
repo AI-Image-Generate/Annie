@@ -1,10 +1,10 @@
 import { L, LANGS, getLang, h, pic, loadStored, saveStored, tr } from "../core";
 import type { Lang, Text } from "../core";
-import { VERSES } from "../data/verses";
+import { VERSES, hiddenByDefault } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
-import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, syncMemory } from "../memory-sync";
+import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, setVerseHidden, syncMemory, verseIsHidden } from "../memory-sync";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
 import type { BibleVersionId } from "../bible";
 import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
@@ -63,6 +63,7 @@ const T = {
   saved: L("Saved.", "已保存。", "সংরক্ষিত হয়েছে।"),
   restored: L("Default wording restored.", "已恢复默认经文。", "ডিফল্ট শব্দ ফিরিয়ে আনা হয়েছে।"),
   defaultVersion: L("Default: Berean Standard Bible", "默认:和合本(CUV)", "ডিফল্ট: খসড়া অনুবাদ (পর্যালোচনা বাকি)"),
+  illustratedVersion: L("Berean Standard Bible (BSB)", "和合本 (CUV)", "Open Bengali Contemporary Version (OBCV)"),
   yourVersion: L("Your wording", "您的经文用字", "আপনার শব্দ"),
   privacy: L("Custom wording, added and hidden verses and review schedules are saved in your account and sync across your devices.", "自定义经文、添加和隐藏的经文以及复习计划保存在您的账户中，并在您的各设备间同步。", "নিজের লেখা, যোগ করা ও লুকানো পদ এবং পর্যালোচনার সময়সূচি আপনার অ্যাকাউন্টে সংরক্ষিত থাকে এবং সব ডিভাইসে সিঙ্ক হয়।"),
   addVerses: L("Add verses", "添加经文", "পদ যোগ করুন"),
@@ -186,7 +187,9 @@ export const scriptureMemoryView: View = (root, param) => {
   let edits: Edits = loadStored(STORE_KEY, (raw) => parseEdits(raw, knownIds()), {});
   let reviews: Reviews = loadStored(REVIEW_KEY, (raw) => parseReviews(raw, knownIds()), {});
   const keyOf = (verse: Verse): string => editKey(verse.id, lang);
-  const builtIn = (v: Verse): Card => ({ ...v, picture: v.id, version: T.defaultVersion, custom: false });
+  const builtIn = (v: Verse): Card => ({
+    ...v, picture: v.id, version: hiddenByDefault(v.id) ? T.illustratedVersion : T.defaultVersion, custom: false,
+  });
   const customCard = (c: CustomVerse): Card => ({
     ...customToVerse(c, lang),
     picture: c.picture,
@@ -199,7 +202,7 @@ export const scriptureMemoryView: View = (root, param) => {
   };
   const savedIds = (): string => [...VERSES, ...custom].filter((card) => favourites?.has(card.id)).map((card) => card.id).join(",");
   /** A favourite is never hidden. */
-  const isHidden = (id: string): boolean => hidden.has(id) && !(favourites?.has(id) ?? false);
+  const isHidden = (id: string): boolean => verseIsHidden(hidden, id) && !(favourites?.has(id) ?? false);
   /** The verses that are tested: the deck without hidden verses. */
   const cards = (): readonly Card[] => deckAll().filter((card) => !isHidden(card.id));
   const dueCards = (): Card[] => {
@@ -402,12 +405,7 @@ export const scriptureMemoryView: View = (root, param) => {
         } }, tr(T.restore));
         const rowHidden = isHidden(card.id);
         const toggleHidden = h("button", { type: "button", class: "btn", disabled: favourites?.has(card.id) ?? false, "data-deck-action": `hide-${card.id}`, onclick: () => {
-          const next = new Set(hidden);
-          if (rowHidden) next.delete(card.id);
-          else next.add(card.id);
-          hidden = next;
-          saveStored(HIDDEN_KEY, [...hidden]);
-          noteChange();
+          hidden = setVerseHidden(card.id, !rowHidden);
           if (verse?.id === card.id && !rowHidden) {
             verse = dueCards()[0] ?? cards()[0];
             revealed = false;
@@ -425,13 +423,7 @@ export const scriptureMemoryView: View = (root, param) => {
             "aria-label": `${tr(T.favouriteDeck)} · ${card.ref}`,
             onchange: () => {
               favourites?.toggle(card.id);
-              if (favourites?.has(card.id) && hidden.has(card.id)) {
-                const next = new Set(hidden);
-                next.delete(card.id);
-                hidden = next;
-                saveStored(HIDDEN_KEY, [...hidden]);
-                noteChange();
-              }
+              if (favourites?.has(card.id)) hidden = setVerseHidden(card.id, false);
             },
           })),
           h("td", {},

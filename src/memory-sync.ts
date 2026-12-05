@@ -1,6 +1,7 @@
 import { getSession, signedInEmail } from "./auth";
 import { loadStored, saveStored } from "./core";
-import { CUSTOM_KEY, HIDDEN_KEY } from "./data/custom-verses";
+import { CUSTOM_KEY, HIDDEN_KEY, parseHidden } from "./data/custom-verses";
+import { hiddenByDefault } from "./data/verses";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config";
 
 /** Browser storage keys for everything Scripture Memory remembers. */
@@ -84,12 +85,28 @@ export function noteChange(): void {
   timer = window.setTimeout(() => { void syncMemory(); }, PUSH_DELAY);
 }
 
-/** Put a verse back in the practice deck (used when it becomes a favourite). */
-export function unhideVerse(id: string): void {
-  const hidden = loadStored(HIDDEN_KEY, (raw) => (Array.isArray(raw) ? (raw as unknown[]) : null), []);
-  if (!hidden.includes(id)) return;
-  saveStored(HIDDEN_KEY, hidden.filter((entry) => entry !== id));
+// For new illustrated verses the default is hidden. Only explicit user choices
+// are saved, so opening the deck before account sync cannot reset an unhidden verse.
+export function verseIsHidden(hidden: ReadonlySet<string>, id: string): boolean {
+  return hiddenByDefault(id) ? !hidden.has(`show:${id}`) : hidden.has(id);
+}
+
+export function setVerseHidden(id: string, hide: boolean): ReadonlySet<string> {
+  const saved = loadStored(HIDDEN_KEY, parseHidden, new Set<string>());
+  if (verseIsHidden(saved, id) === hide) return saved;
+  const next = new Set(saved);
+  const initiallyHidden = hiddenByDefault(id);
+  const key = initiallyHidden ? `show:${id}` : id;
+  if (hide === initiallyHidden) next.delete(key);
+  else next.add(key);
+  saveStored(HIDDEN_KEY, [...next]);
   noteChange();
+  return next;
+}
+
+/** Put a verse back in the practice deck when it becomes a favourite. */
+export function unhideVerse(id: string): void {
+  setVerseHidden(id, false);
 }
 
 /** Be told when newer data from the account has replaced this browser's copy. */

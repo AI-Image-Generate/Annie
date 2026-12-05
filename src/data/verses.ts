@@ -1,6 +1,7 @@
 import { L } from "../core";
 import type { Text } from "../core";
 import { findBook, passageRef } from "../bible";
+import { EXTRA_VERSE_ROWS } from "./extra-verse-text";
 
 export interface Verse {
   readonly id: string;
@@ -111,7 +112,7 @@ const PLACES: Readonly<Record<string, readonly [string, number, number, number]>
 };
 
 /** The verses, with each reference written in the language the visitor is using now. */
-export const VERSES: readonly Verse[] = RAW_VERSES.map((verse) => ({
+const originals: readonly Verse[] = RAW_VERSES.map((verse) => ({
   ...verse,
   get ref(): string {
     const place = PLACES[verse.id];
@@ -119,3 +120,19 @@ export const VERSES: readonly Verse[] = RAW_VERSES.map((verse) => ({
     return place === undefined || book === undefined ? verse.id : passageRef(book, place[1], place[2], place[3]);
   },
 }));
+
+const illustrated: readonly Verse[] = EXTRA_VERSE_ROWS.map(([id, code, chapter, first, last, en, zh, bn]) => ({
+  id,
+  get ref(): string {
+    const book = findBook(code);
+    return book ? passageRef(book, chapter, first, last) : id;
+  },
+  text: L(en, zh, bn),
+  thought: L("", "", ""),
+  emoji: "📖",
+  hue: (chapter * 37 + first * 11) % 360,
+}));
+
+const illustratedIds = new Set<string>(illustrated.map(({ id }) => id));
+export const hiddenByDefault = (id: string): boolean => illustratedIds.has(id);
+export const VERSES: readonly Verse[] = [...originals, ...illustrated];
