@@ -1,5 +1,6 @@
 import { L } from "../core";
 import type { Text } from "../core";
+import { findBook, passageRef } from "../bible";
 
 export interface Verse {
   readonly id: string;
@@ -14,7 +15,7 @@ export interface Verse {
 
 // English: Berean Standard Bible (BSB, public domain; https://berean.bible/terms.htm). Chinese: Chinese Union Version (public domain).
 // Bengali wording is a draft awaiting review by a native reader.
-export const VERSES: readonly Verse[] = [
+const RAW_VERSES: readonly Verse[] = [
   {
     id: "ps118-24", ref: "Psalm 118:24", emoji: "🌅", hue: 35,
     text: L(
@@ -94,3 +95,27 @@ export const VERSES: readonly Verse[] = [
     thought: L("Be a lighthouse for someone today.", "今天,做别人的灯塔。", "আজ কারও জন্য আলোকবর্তিকা হও।"),
   },
 ];
+
+/** Where each built-in verse is found: book code, chapter, first and last verse. */
+const PLACES: Readonly<Record<string, readonly [string, number, number, number]>> = {
+  "ps118-24": ["PSA", 118, 24, 24],
+  "ps23-1": ["PSA", 23, 1, 1],
+  "josh1-9": ["JOS", 1, 9, 9],
+  "ps107-29": ["PSA", 107, 29, 29],
+  "matt11-28": ["MAT", 11, 28, 28],
+  "prov3-5": ["PRO", 3, 5, 5],
+  "luke6-31": ["LUK", 6, 31, 31],
+  "1john4-19": ["1JN", 4, 19, 19],
+  "ps139-14": ["PSA", 139, 14, 14],
+  "matt5-16": ["MAT", 5, 16, 16],
+};
+
+/** The verses, with each reference written in the language the visitor is using now. */
+export const VERSES: readonly Verse[] = RAW_VERSES.map((verse) => ({
+  ...verse,
+  get ref(): string {
+    const place = PLACES[verse.id];
+    const book = place === undefined ? undefined : findBook(place[0]);
+    return place === undefined || book === undefined ? verse.id : passageRef(book, place[1], place[2], place[3]);
+  },
+}));

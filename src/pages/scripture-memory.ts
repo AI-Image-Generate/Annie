@@ -4,7 +4,7 @@ import { VERSES } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
-import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText } from "../bible";
+import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
 import type { BibleVersionId } from "../bible";
 import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
 import { closestPicture } from "../data/closest-picture";
@@ -249,9 +249,9 @@ export const scriptureMemoryView: View = (root, param) => {
   let addChapter = 3;
   let addFrom = 16;
   let addTo = 16;
-  let addVersion: BibleVersionId = "bsb";
+  let addVersion: BibleVersionId = versionForLang(lang);
   let addWording = "";
-  let addLabel = "BSB";
+  let addLabel = DEFAULT_LABELS[lang];
   let addMessage = "";
   let fillToken = 0;
   const clamp = (n: number, low: number, high: number): number => Math.min(Math.max(n, low), Math.max(low, high));
@@ -266,7 +266,7 @@ export const scriptureMemoryView: View = (root, param) => {
     const fromSelect = h("select", { "aria-label": tr(T.fromVerse) });
     const toSelect = h("select", { "aria-label": tr(T.toVerse) });
     const versionSelect = h("select", { "aria-label": tr(T.fillFrom) },
-      ...BIBLE_VERSIONS.map((v) => h("option", { value: v.id, selected: v.id === addVersion }, v.name)));
+      ...BIBLE_VERSIONS.map((v) => h("option", { value: v.id, selected: v.id === addVersion }, tr(v.name))));
     const wording = h("textarea", { rows: 3, maxlength: MAX_TEXT, "aria-label": tr(T.editWording) });
     const label = h("input", { type: "text", maxlength: MAX_CUSTOM_LABEL, "aria-label": tr(T.editLabel) });
     const status = h("p", { class: "note", role: "status" }, addMessage);

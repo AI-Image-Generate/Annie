@@ -1,12 +1,12 @@
-import { getLang } from "./core";
+import { L, getLang } from "./core";
 import type { Lang } from "./core";
 import { BOOK_ROWS } from "./data/bible-books";
 
 /** The three Bible texts bundled with the site, each split into one file per book. */
 export const BIBLE_VERSIONS = [
-  { id: "bsb", lang: "en", name: "Berean Standard Bible (BSB)" },
-  { id: "cuv", lang: "zh", name: "Chinese Union Version (CUV)" },
-  { id: "obcv", lang: "bn", name: "Open Bengali Contemporary Version (OBCV)" },
+  { id: "bsb", lang: "en", name: L("Berean Standard Bible (BSB)", "英文 Berean Standard Bible (BSB)", "ইংরেজি Berean Standard Bible (BSB)") },
+  { id: "cuv", lang: "zh", name: L("Chinese Union Version (CUV)", "中文和合本 (CUV)", "চীনা ইউনিয়ন সংস্করণ (CUV)") },
+  { id: "obcv", lang: "bn", name: L("Open Bengali Contemporary Version (OBCV)", "孟加拉文 Open Bengali Contemporary Version (OBCV)", "Open Bengali Contemporary Version (OBCV)") },
 ] as const;
 export type BibleVersionId = typeof BIBLE_VERSIONS[number]["id"];
 
@@ -29,7 +29,8 @@ export const bookName = (book: Book, lang: Lang = getLang()): string => book.nam
 
 /** For example "John 3:16" or "Psalm 23:1-3", with the book name in the chosen language. */
 export function passageRef(book: Book, chapter: number, from: number, to: number, lang: Lang = getLang()): string {
-  return `${bookName(book, lang)} ${chapter}:${from}${to > from ? `-${to}` : ""}`;
+  const name = lang === "en" && book.code === "PSA" ? "Psalm" : bookName(book, lang);
+  return `${name} ${chapter}:${from}${to > from ? `-${to}` : ""}`;
 }
 
 type Chapters = readonly (readonly string[])[];
@@ -79,6 +80,15 @@ export async function passageText(
   const joiner = version === "cuv" ? "" : " ";
   const parts = verses.slice(from - 1, to).filter((verse) => verse !== "");
   return parts.length === 0 ? null : parts.join(joiner);
+}
+
+/** Turn an English reference such as "Luke 10:25–37" into the same reference in the visitor's language. */
+export function localizedRef(english: string, lang: Lang = getLang()): string {
+  const match = /^(.+?) ([0-9]+):([0-9]+)(?:[–-]([0-9]+))?$/.exec(english);
+  const book = BOOKS.find((b) => b.names.en === match?.[1]);
+  if (match === null || book === undefined) return english;
+  const from = Number(match[3]);
+  return passageRef(book, Number(match[2]), from, match[4] === undefined ? from : Number(match[4]), lang);
 }
 
 export const versionForLang = (lang: Lang): BibleVersionId =>

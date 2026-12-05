@@ -3,6 +3,7 @@ import type { Child } from "../core";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
+import { localizedRef } from "../bible";
 import { allVerses, completeCustom, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
@@ -28,7 +29,7 @@ export const storiesView: View = (root, param) => {
             h("span", { class: "tile-emoji", "aria-hidden": "true" }, s.emoji),
             h("strong", {}, tr(s.title)),
             h("span", {}, tr(s.blurb)),
-            h("small", {}, s.ref),
+            h("small", {}, localizedRef(s.ref)),
           ),
         ),
       ),
