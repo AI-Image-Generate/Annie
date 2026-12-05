@@ -85,7 +85,7 @@ export const ui = {
   jar_add: L("Put it in the jar", "放进罐子", "বয়ামে রাখো"),
   jar_pull: L("Pull one out", "抽一张", "একটি বের করো"),
   jar_empty: L("The jar is empty. Add your first thank-you!", "罐子是空的,放入第一张感恩吧!", "বয়াম খালি। প্রথম ধন্যবাদটি রাখো!"),
-  jar_note: L("Your notes stay on this device only.", "你的内容只保存在本设备上。", "তোমার লেখা শুধু এই ডিভাইসে থাকে।"),
+  jar_note: L("Your notes are saved in your account and sync across your devices.", "你的内容保存在你的账户中，并在你的各设备间同步。", "তোমার লেখা তোমার অ্যাকাউন্টে সংরক্ষিত থাকে এবং সব ডিভাইসে সিঙ্ক হয়।"),
   jar_manage: L("Manage jar notes", "管理感恩便条", "বয়ামের নোট পরিচালনা করুন"),
   jar_entry: L("Thank-you note", "感恩便条", "কৃতজ্ঞতার নোট"),
   jar_actions: L("Actions", "操作", "কাজ"),

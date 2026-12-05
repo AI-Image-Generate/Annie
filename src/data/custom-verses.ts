@@ -2,7 +2,7 @@ import { findBook } from "../bible";
 import type { Lang } from "../core";
 import { CLOSEST_PICTURE_NAMES } from "./closest-picture";
 
-/** A verse (or run of verses) the visitor added to Scripture Memory. Kept in this browser only. */
+/** A verse (or run of verses) the visitor added to Scripture Memory. Kept in this browser and synced with the account. */
 export interface CustomVerse {
   readonly id: string;
   readonly book: string;
