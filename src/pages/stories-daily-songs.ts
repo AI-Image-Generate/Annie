@@ -1,4 +1,4 @@
-import { fill, getLang, h, loadStored, parseStringArray, pic, saveStored, tr } from "../core";
+import { fill, getLang, h, pic, tr } from "../core";
 import type { Child } from "../core";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
@@ -7,6 +7,7 @@ import { VERSES, verseOfDay } from "../data/verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
 import type { Sequence } from "../data/songs";
+import { accountFavourites } from "../favourites";
 import type { View } from "../view";
 
 // ---------- Choose-your-path stories ----------
@@ -104,15 +105,15 @@ function playStory(root: HTMLElement, story: Story): void {
 
 // ---------- Daily verse ----------
 
-const FAV_KEY = "annie.favourites";
-
 export const dailyView: View = (root) => {
-  let favourites = new Set(loadStored<string[]>(FAV_KEY, parseStringArray, []));
+  const favourites = accountFavourites();
   let shown: Verse = verseOfDay(new Date());
   let message = "";
+  let mounted = true;
 
   const draw = (): void => {
-    const isFav = favourites.has(shown.id);
+    if (!mounted) return;
+    const isFav = favourites?.has(shown.id) ?? false;
     const kids: Child[] = [
       h("h2", {}, u("nav_daily")),
       h(
@@ -134,13 +135,9 @@ export const dailyView: View = (root) => {
               {
                 class: `btn${isFav ? " on" : ""}`,
                 type: "button",
-                onclick: () => {
-                  favourites = new Set(favourites);
-                  if (isFav) favourites.delete(shown.id);
-                  else favourites.add(shown.id);
-                  saveStored(FAV_KEY, [...favourites]);
-                  draw();
-                },
+                disabled: favourites === null,
+                "aria-pressed": String(isFav),
+                onclick: () => favourites?.toggle(shown.id),
               },
               isFav ? `♥ ${u("favourited")}` : `♡ ${u("favourite")}`,
             ),
@@ -160,6 +157,7 @@ export const dailyView: View = (root) => {
             ),
           ),
           h("p", { class: "status", role: "status" }, message),
+          favourites?.offline === true && h("p", { class: "note", role: "status" }, u("favourites_waiting")),
         ),
       ),
       h("h3", {}, u("archive")),
@@ -179,7 +177,7 @@ export const dailyView: View = (root) => {
                 draw();
               },
             },
-            h("span", { "aria-hidden": "true" }, favourites.has(v.id) ? "♥" : v.emoji),
+            h("span", { "aria-hidden": "true" }, favourites?.has(v.id) ? "♥" : v.emoji),
             h("small", {}, v.ref),
           ),
         ),
@@ -188,7 +186,17 @@ export const dailyView: View = (root) => {
     fill(root, kids);
   };
   draw();
-  return undefined;
+  const stop = favourites?.listen(draw);
+  const refresh = (): void => favourites?.refresh();
+  window.addEventListener("online", refresh);
+  window.addEventListener("focus", refresh);
+  refresh();
+  return () => {
+    mounted = false;
+    stop?.();
+    window.removeEventListener("online", refresh);
+    window.removeEventListener("focus", refresh);
+  };
 };
 
 async function share(verse: Verse): Promise<string> {

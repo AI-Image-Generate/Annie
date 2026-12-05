@@ -9,6 +9,11 @@ export const ui = {
   nav_where: L("Where is she?", "她在哪里?", "সে কোথায়?"),
   nav_stories: L("Stories", "故事", "গল্প"),
   nav_daily: L("Daily verse", "每日经文", "দৈনিক পদ"),
+  favourites_waiting: L(
+    "Favourites are saved on this device and will sync when the connection returns.",
+    "收藏已保存在此设备上，恢复连接后会同步。",
+    "প্রিয় পদগুলি এই ডিভাইসে সংরক্ষিত আছে। সংযোগ ফিরলে সিঙ্ক হবে।",
+  ),
   nav_memory: L("Scripture memory", "背经文", "পদ মুখস্থ"),
   nav_games: L("Games", "游戏", "খেলা"),
   nav_songs: L("Songs", "诗歌", "গান"),
