@@ -3,6 +3,7 @@ import type { Lang, Text } from "../core";
 import { VERSES } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
+import { accountFavourites } from "../favourites";
 
 const STORE_KEY = "annie.scripture-memory.v1";
 const MAX_TEXT = 600;
@@ -12,6 +13,14 @@ const T = {
 
   intro: L("Recall the verse from its picture and reference, then show the answer and rate yourself.", "看图片和经文出处回想经文，然后显示答案并给自己评分。", "ছবি ও পদের সূত্র দেখে মনে করুন, তারপর উত্তর দেখে নিজেকে মূল্যায়ন করুন।"),
   choose: L("Choose a verse", "选择经文", "পদ বেছে নিন"),
+  deck: L("Deck", "卡组", "কার্ডের সেট"),
+  allDeck: L("All verses", "全部经文", "সব পদ"),
+  favouriteDeck: L("Favourites", "收藏经文", "প্রিয় পদ"),
+  emptyDeck: L("Save verses on the Daily Verse page to add them to this deck.", "在每日经文页面收藏经文，即可添加到此卡组。", "এই সেটে যোগ করতে দৈনিক পদ পৃষ্ঠায় পদ সংরক্ষণ করুন।"),
+  daily: L("Daily Verse", "每日经文", "দৈনিক পদ"),
+  editDeck: L("Edit deck", "编辑卡组", "কার্ডের সেট সম্পাদনা করুন"),
+  reference: L("Verse", "经文出处", "পদ"),
+  actions: L("Actions", "操作", "কাজ"),
   show: L("Show answer", "显示答案", "উত্তর দেখুন"),
   grade: L("How well did you remember?", "您记得怎么样？", "কতটা মনে ছিল?"),
   again: L("Again", "重来", "আবার"),
@@ -122,18 +131,25 @@ function nextInterval(rating: Rating, previous: number): number {
 
 export const scriptureMemoryView: View = (root, param) => {
   const lang = getLang();
+  const favourites = accountFavourites();
+  let favouriteDeck = param === "favourites";
+  let tableOpen = false;
   let edits: Edits = loadStored(STORE_KEY, parseEdits, {});
   let reviews: Reviews = loadStored(REVIEW_KEY, parseReviews, {});
   const keyOf = (verse: Verse): string => editKey(verse.id, lang);
+  const cards = (): readonly Verse[] =>
+    favouriteDeck ? VERSES.filter((verse) => favourites?.has(verse.id)) : VERSES;
   const dueCards = (): Verse[] => {
     const now = Date.now();
     const due = (verse: Verse): number => reviews[keyOf(verse)]?.due ?? 0;
-    return VERSES.filter((verse) => due(verse) <= now).sort((a, b) => due(a) - due(b));
+    return cards().filter((verse) => due(verse) <= now).sort((a, b) => due(a) - due(b));
   };
   let verse = VERSES.find((v) => v.id === param) ?? dueCards()[0];
   let revealed = false;
   let editing = false;
   let message = "";
+  const drafts = new Map<string, Edit>();
+  const tableNotices = new Map<string, string>();
   const locale = lang === "zh" ? "zh-Hans" : lang;
   const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
@@ -143,12 +159,87 @@ export const scriptureMemoryView: View = (root, param) => {
     verse = next;
     revealed = false;
     editing = false;
+    tableOpen = false;
     message = "";
     draw(focus ? "prompt" : undefined);
   }
 
+  function saveWording(card: Verse, wording: string, label: string): void {
+    const key = keyOf(card);
+    const standard = tr(card.text);
+    const text = wording.trim() === standard.trim() ? "" : wording.trim();
+    const name = label.trim();
+    const oldText = edits[key]?.text || standard;
+    const next = { ...edits };
+    if (text === "" && name === "") delete next[key];
+    else next[key] = { text, label: name };
+    edits = next;
+    drafts.delete(key);
+    saveStored(STORE_KEY, edits);
+    if ((text || standard) !== oldText && reviews[key]) {
+      delete reviews[key];
+      saveStored(REVIEW_KEY, reviews);
+    }
+  }
+
+  function deckTable(): HTMLElement {
+    const table = h("table", { "aria-label": tr(T.editDeck) },
+      h("thead", {}, h("tr", {}, ...[T.reference, T.editWording, T.editLabel, T.favouriteDeck, T.actions]
+        .map((label) => h("th", { scope: "col" }, tr(label))))),
+      h("tbody", {}, ...cards().map((card) => {
+        const key = keyOf(card);
+        const current = edits[key];
+        const draft = drafts.get(key);
+        const wording = h("textarea", { rows: 2, maxlength: MAX_TEXT, "aria-label": `${tr(T.editWording)} · ${card.ref}` });
+        wording.value = draft?.text ?? (current?.text || tr(card.text));
+        const label = h("input", { type: "text", maxlength: MAX_LABEL, "aria-label": `${tr(T.editLabel)} · ${card.ref}` });
+        label.value = draft?.label ?? current?.label ?? "";
+        const remember = (): void => { drafts.set(key, { text: wording.value, label: label.value }); };
+        wording.addEventListener("input", remember);
+        label.addEventListener("input", remember);
+        const status = h("span", { role: "status", class: "note" }, tableNotices.get(key) ?? "");
+        const updateRow = (notice: string, action: string): void => {
+          tableNotices.set(key, notice);
+          tableOpen = true;
+          draw();
+          root.querySelector<HTMLElement>(`[data-deck-action="${action}-${card.id}"]`)?.focus();
+        };
+        const reset = h("button", { type: "button", class: "btn", "data-deck-action": `reset-${card.id}`, onclick: () => {
+          saveWording(card, "", "");
+          updateRow(tr(T.restored), "reset");
+        } }, tr(T.restore));
+        return h("tr", {},
+          h("th", { scope: "row" }, card.ref),
+          h("td", {}, wording),
+          h("td", {}, label),
+          h("td", {}, h("input", {
+            type: "checkbox",
+            checked: favourites?.has(card.id) ?? false,
+            disabled: favourites === null,
+            "aria-label": `${tr(T.favouriteDeck)} · ${card.ref}`,
+            onchange: () => favourites?.toggle(card.id),
+          })),
+          h("td", {},
+            h("button", { type: "button", class: "btn", "data-deck-action": `save-${card.id}`, onclick: () => {
+              saveWording(card, wording.value, label.value);
+              updateRow(tr(T.saved), "save");
+            } }, tr(T.save)),
+            reset, status),
+        );
+      })),
+    );
+    const details = h("details", { class: "card memory-deck", open: tableOpen },
+      h("summary", {}, tr(T.editDeck)), h("div", { class: "memory-table-scroll" }, table));
+    details.addEventListener("toggle", () => { if (details.isConnected) tableOpen = details.open; });
+    return details;
+  }
+
   function draw(focus?: "prompt" | "answer" | "edit"): void {
     const due = dueCards();
+    if (favouriteDeck && verse && !favourites?.has(verse.id)) {
+      verse = due[0] ?? cards()[0];
+      revealed = false;
+    }
     const picker = h("select", {
       "aria-label": tr(T.choose),
       onchange: () => {
@@ -157,13 +248,21 @@ export const scriptureMemoryView: View = (root, param) => {
       },
     },
     h("option", { value: "", disabled: true, selected: !verse }, tr(T.choose)),
-    ...VERSES.map((v) => h("option", { value: v.id, selected: v.id === verse?.id }, v.ref)));
+    ...cards().map((v) => h("option", { value: v.id, selected: v.id === verse?.id }, v.ref)));
+    const deck = h("select", { "aria-label": tr(T.deck), onchange: () => {
+      favouriteDeck = deck.value === "favourites";
+      choose(dueCards()[0] ?? cards()[0]);
+      root.querySelector("select")?.focus();
+    } },
+    h("option", { value: "all", selected: !favouriteDeck }, tr(T.allDeck)),
+    h("option", { value: "favourites", selected: favouriteDeck }, tr(T.favouriteDeck)));
 
     const section = h("section", { class: "memory-review" });
     root.replaceChildren(
       h("h2", {}, tr(T.title)),
       h("p", { class: "lead" }, tr(T.intro)),
       h("div", { class: "row memory-toolbar" },
+        h("label", {}, tr(T.deck), deck),
         h("label", {}, tr(T.choose), picker),
         h("span", { class: "note" }, tr(T.due).replace("{n}", String(due.length))),
         due.length > 0 && verse?.id !== due[0]?.id
@@ -171,13 +270,16 @@ export const scriptureMemoryView: View = (root, param) => {
           : null,
       ),
       section,
+      deckTable(),
       h("p", { class: "note" }, tr(T.privacy)),
     );
 
     const current = verse;
     if (!current) {
-      const nextDue = Math.min(...VERSES.map((v) => reviews[keyOf(v)]?.due ?? Infinity));
-      const done = h("p", { class: "card", tabindex: -1 }, tr(T.done),
+      const empty = cards().length === 0;
+      const nextDue = Math.min(...cards().map((v) => reviews[keyOf(v)]?.due ?? Infinity));
+      const done = h("p", { class: "card", tabindex: -1 }, empty ? tr(T.emptyDeck) : tr(T.done),
+        empty ? h("small", {}, h("a", { href: "#/daily" }, tr(T.daily))) : null,
         Number.isFinite(nextDue) ? h("small", {}, tr(T.next).replace("{date}", formatDate.format(nextDue))) : null);
       section.append(done);
       if (focus === "prompt") done.focus();
@@ -193,7 +295,7 @@ export const scriptureMemoryView: View = (root, param) => {
     const answer = h("blockquote", { lang: locale, tabindex: -1 }, text);
     const show = h("button", {
       class: "btn primary", type: "button",
-      onclick: () => { revealed = true; draw("answer"); },
+      onclick: () => { revealed = true; tableOpen = false; draw("answer"); },
     }, tr(T.show));
     const ratingButtons = RATINGS.map((rating) => {
       const interval = nextInterval(rating, review?.interval ?? 0);
@@ -234,15 +336,7 @@ export const scriptureMemoryView: View = (root, param) => {
       const label = h("input", { type: "text", maxlength: MAX_LABEL, placeholder: tr(T.labelHint) });
       label.value = edit?.label ?? "";
       const save = (nextText: string, nextLabel: string, notice: string): void => {
-        const next = { ...edits };
-        if (nextText === "" && nextLabel === "") delete next[key];
-        else next[key] = { text: nextText, label: nextLabel };
-        edits = next;
-        saveStored(STORE_KEY, edits);
-        if ((nextText || tr(current.text)) !== text && review) {
-          delete reviews[key];
-          saveStored(REVIEW_KEY, reviews);
-        }
+        saveWording(current, nextText, nextLabel);
         editing = false;
         revealed = false;
         message = notice;
@@ -273,5 +367,24 @@ export const scriptureMemoryView: View = (root, param) => {
   }
 
   draw();
-  return undefined;
+  let previous = VERSES.filter((card) => favourites?.has(card.id)).map((card) => card.id).join(",");
+  const stop = favourites?.listen(() => {
+    const current = VERSES.filter((card) => favourites.has(card.id)).map((card) => card.id).join(",");
+    if (current === previous) return;
+    previous = current;
+    if (editing) return;
+    if (favouriteDeck && !verse) {
+      verse = dueCards()[0] ?? cards()[0];
+    }
+    draw();
+  });
+  const refresh = (): void => favourites?.refresh();
+  window.addEventListener("focus", refresh);
+  window.addEventListener("online", refresh);
+  refresh();
+  return () => {
+    stop?.();
+    window.removeEventListener("focus", refresh);
+    window.removeEventListener("online", refresh);
+  };
 };

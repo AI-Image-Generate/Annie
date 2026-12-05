@@ -175,6 +175,7 @@ export const dailyView: View = (root) => {
           : h("div", { class: "archive" }, ...saved.map((verse) =>
               h("button", { class: "mini", type: "button", onclick: () => selectVerse(verse) },
                 h("span", { "aria-hidden": "true" }, "♥"), h("small", {}, verse.ref)))),
+        h("a", { class: "btn", href: "#/memory/favourites" }, u("review_favourites")),
       ),
       h("h3", {}, u("archive")),
       h(
