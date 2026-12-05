@@ -177,8 +177,18 @@ cite { color: var(--muted); font-style: normal; }
 select, input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 10px; font: inherit; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 
 /* jar */
-.jar-table td { overflow-wrap: anywhere; }
-.jar-table .jar-actions { width: 1%; }
+.jar-table td:first-child { overflow-wrap: anywhere; }
+.jar-table .jar-actions { width: 1%; white-space: nowrap; }
+.jar-table .jar-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+}
+.jar-table .jar-actions:has(.primary) { white-space: normal; }
+.jar-table .jar-actions .btn { white-space: nowrap; }
 .jar-table textarea { resize: vertical; }
 .pulled { font-size: 1.2rem; font-weight: 700; color: var(--coral); }
 

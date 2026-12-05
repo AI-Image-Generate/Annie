@@ -324,14 +324,15 @@ export const jarView: View = (root) => {
       field.value = draft;
       field.addEventListener("input", () => { draft = field.value; });
       const editButton = h("button", {
-        class: "btn", type: "button", "data-edit-note": String(index), onclick: () => {
+        class: "btn jar-icon", type: "button", "data-edit-note": String(index),
+        "aria-label": u("jar_edit"), title: u("jar_edit"), onclick: () => {
           editIndex = index;
           draft = note;
           message = "";
           draw();
           root.querySelector("textarea")?.focus();
         },
-      }, u("jar_edit"));
+      }, h("span", { "aria-hidden": "true" }, "✎"));
       const finish = (save: boolean): void => {
         if (save) {
           const text = draft.trim().slice(0, MAX_NOTE_LENGTH);
@@ -353,7 +354,9 @@ export const jarView: View = (root) => {
             : editButton,
           editing
             ? h("button", { class: "btn", type: "button", onclick: () => finish(false) }, u("jar_cancel"))
-            : h("button", { class: "btn", type: "button", onclick: () => {
+            : h("button", {
+                class: "btn jar-icon", type: "button", "aria-label": u("remove"), title: u("remove"),
+                onclick: () => {
                 notes.splice(index, 1);
                 if (pulled === index) pulled = undefined;
                 else if (pulled !== undefined && pulled > index) pulled -= 1;
@@ -362,7 +365,7 @@ export const jarView: View = (root) => {
                 message = u("jar_removed");
                 draw();
                 (root.querySelector<HTMLButtonElement>(`[data-edit-note="${index}"]`) ?? root.querySelector("summary"))?.focus();
-              } }, u("remove")),
+              } }, h("span", { "aria-hidden": "true" }, "×")),
         ),
       );
     });
