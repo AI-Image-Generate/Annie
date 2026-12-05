@@ -1,4 +1,4 @@
-// Supabase connection for Annie's Sunny Days.
+// Supabase connection for Annie's Bible Journey.
 // Both values are public by design (they ship inside every browser). Access is
 // controlled by row-level security in the database, never by hiding these.
 // Never put a secret or service_role key in this project.

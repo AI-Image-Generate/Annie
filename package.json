@@ -1,9 +1,9 @@
 {
-  "name": "annie-sunny-days",
-  "version": "0.1.15",
+  "name": "annie-bible-journey",
+  "version": "0.1.16",
   "private": true,
   "type": "module",
-  "description": "Annie's Sunny Days: an interactive picture website (English, Chinese, Bengali).",
+  "description": "Annie's Bible Journey: an interactive picture website (English, Chinese, Bengali).",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",

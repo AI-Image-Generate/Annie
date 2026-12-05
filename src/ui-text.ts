@@ -1,9 +1,11 @@
 import { L, tr } from "./core";
 import type { Text } from "./core";
 
+const SITE_NAME = "Annie's Bible Journey";
+
 /** Every label used by the interface, in all three languages. */
 export const ui = {
-  siteName: L("Annie's Sunny Days", "安妮的阳光日子", "অ্যানির রোদেলা দিন"),
+  siteName: L(SITE_NAME, SITE_NAME, SITE_NAME),
   tagline: L("Stories, games and verses with Annie", "与安妮一起的故事、游戏和经文", "অ্যানির সাথে গল্প, খেলা ও বাইবেলের পদ"),
   nav_home: L("Home", "首页", "হোম"),
   nav_where: L("Where is she?", "她在哪里?", "সে কোথায়?"),
@@ -105,7 +107,7 @@ export const ui = {
   auth_story_title: L("Stories, games and verses by the sea.", "海边的故事、游戏和经文。", "সাগরের ধারে গল্প, খেলা ও বাইবেলের পদ।"),
   auth_story_body: L("Sign in to spend the day with Annie and keep your favourites close.", "登录后与安妮共度一天,并收藏您喜爱的内容。", "সাইন ইন করে অ্যানির সাথে দিন কাটান এবং প্রিয়গুলো কাছে রাখুন।"),
   auth_h_signin: L("Welcome back.", "欢迎回来。", "আবার স্বাগতম।"),
-  auth_h_signup: L("Join Annie's Sunny Days.", "加入安妮的阳光日子。", "অ্যানির রোদেলা দিনে যোগ দিন।"),
+  auth_h_signup: L(`Join ${SITE_NAME}.`, `加入 ${SITE_NAME}。`, `${SITE_NAME}-এ যোগ দিন।`),
   auth_h_forgot: L("Find your way back.", "找回您的账户。", "ফিরে আসার পথ খুঁজুন।"),
   auth_h_recovery: L("Choose a new password.", "设置新密码。", "নতুন পাসওয়ার্ড বেছে নিন।"),
   auth_i_signin: L("Sign in to enter the site.", "登录后进入网站。", "সাইটে ঢুকতে সাইন ইন করুন।"),
