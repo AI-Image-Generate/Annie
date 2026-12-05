@@ -111,6 +111,7 @@ cite { color: var(--muted); font-style: normal; }
 .story-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
 .story-card { --hue: 30; display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; background: linear-gradient(160deg, hsl(var(--hue) 85% 90% / 0.9), var(--card)); }
 .story-line { font-size: 1.15rem; margin: 8px 0; }
+.hymn-audio { width: 100%; }
 .lesson { margin-top: 12px; padding: 14px; border-radius: 16px; background: #fff3bf; color: #4a3b00; }
 .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 12px 0; }
 .bar-fill { height: 100%; width: 0; background: var(--coral); transition: width 0.2s linear; }

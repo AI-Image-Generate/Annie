@@ -207,7 +207,35 @@ async function share(verse: Verse): Promise<string> {
 
 // ---------- Songs and readings ----------
 
+interface Hymn {
+  readonly title: string;
+  readonly pictures: readonly string[];
+}
+
+const ENGLISH_HYMNS: Readonly<Record<string, Hymn>> = {
+  psalm23: {
+    title: "The Lord’s My Shepherd (Psalm 23 hymn)",
+    pictures: [
+      "Annie sits among sheep in a green meadow.",
+      "Annie rests beside quiet water.",
+      "Annie walks along a sunny path.",
+      "Annie carries a lantern through a dark valley.",
+      "Annie opens the door of a welcoming home.",
+    ],
+  },
+  "jesus-loves-me": {
+    title: "Jesus Loves Me",
+    pictures: [
+      "Annie holds an open Bible.",
+      "Annie holds hands with smiling children.",
+      "Annie dances with her arms open.",
+      "Annie hugs the Bible to her chest.",
+    ],
+  },
+};
+
 export const songsView: View = (root, param) => {
+  const english = getLang() === "en";
   const seq = SEQUENCES.find((s) => s.id === param);
   if (seq === undefined) {
     root.append(
@@ -220,31 +248,77 @@ export const songsView: View = (root, param) => {
             "a",
             { class: "card story-card", href: `#/songs/${s.id}`, style: `--hue:${s.hue}` },
             h("span", { class: "tile-emoji", "aria-hidden": "true" }, s.emoji),
-            h("strong", {}, tr(s.title)),
-            h("span", {}, tr(s.kind)),
+            h("strong", {}, (english ? ENGLISH_HYMNS[s.id]?.title : undefined) ?? tr(s.title)),
+            h("span", {}, english && ENGLISH_HYMNS[s.id] !== undefined ? "Sung recording" : tr(s.kind)),
           ),
         ),
       ),
     );
     return undefined;
   }
+  const hymn = english ? ENGLISH_HYMNS[seq.id] : undefined;
+  if (hymn !== undefined) return recordingPlayer(root, seq, hymn);
   return player(root, seq);
 };
+
+function recordingPlayer(root: HTMLElement, seq: Sequence, hymn: Hymn): () => void {
+  const listeners = new AbortController();
+  const events = { signal: listeners.signal };
+  const audio = h("audio", {
+    class: "hymn-audio",
+    controls: true,
+    preload: "metadata",
+    src: `${import.meta.env.BASE_URL}audio/${seq.id}.mp3`,
+    "aria-label": hymn.title,
+  });
+  const stage = h("figure", { class: "stage" });
+  let shown = -1;
+  const syncPicture = (): void => {
+    const fraction = Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.currentTime / audio.duration
+      : 0;
+    const index = Math.min(seq.slides.length - 1, Math.floor(fraction * seq.slides.length));
+    if (index === shown || index < 0) return;
+    shown = index;
+    stage.replaceChildren(pic(slideImage(seq, index), hymn.pictures[index] ?? "", seq));
+  };
+  audio.addEventListener("timeupdate", syncPicture, events);
+  audio.addEventListener("seeked", syncPicture, events);
+  const status = h("p", { class: "status", role: "status" });
+  audio.addEventListener("error", () => {
+    status.textContent = "The recording couldn’t load. Please reload the page to try again.";
+  }, events);
+  root.append(
+    h("a", { class: "back", href: "#/songs" }, `← ${u("nav_songs")}`),
+    h("h2", {}, hymn.title),
+    h("div", { class: "story-stage" }, stage, h("div", { class: "card story-text" },
+      audio,
+      status,
+      h("p", {}, "Public-domain recording from ",
+        h("a", { href: "https://www.fulllifeinchrist.org/hymns" }, "St. Peter Lutheran Church’s Hymns For Life"),
+        "."),
+    )),
+  );
+  syncPicture();
+  return () => {
+    listeners.abort();
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  };
+}
 
 function player(root: HTMLElement, seq: Sequence): () => void {
   let index = 0;
   let elapsed = 0;
   let playing = false;
-  let audio: HTMLAudioElement | undefined;
-  // undefined = not known yet, true = a recording is playing, false = no recording: read the words aloud
-  let recording: boolean | undefined;
   const TICK = 100;
 
   const stopVoice = (): void => {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   };
   const speak = (text: string): void => {
-    if (!("speechSynthesis" in window) || recording === true) return;
+    if (!("speechSynthesis" in window)) return;
     stopVoice();
     const lang = getLang();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -279,7 +353,6 @@ function player(root: HTMLElement, seq: Sequence): () => void {
       elapsed = 0;
       if (index + 1 >= seq.slides.length) {
         playing = false;
-        audio?.pause();
         stopVoice();
       } else {
         index += 1;
@@ -289,31 +362,12 @@ function player(root: HTMLElement, seq: Sequence): () => void {
     bar.style.width = `${((secondsBefore(index) + elapsed) / total) * 100}%`;
   }, TICK);
 
-  const ensureAudio = (): HTMLAudioElement => {
-    if (audio === undefined) {
-      audio = new Audio(`${import.meta.env.BASE_URL}audio/${seq.id}.mp3`);
-      audio.addEventListener("playing", () => {
-        recording = true;
-        stopVoice();
-      });
-      audio.addEventListener("error", () => {
-        audio = undefined; // no recording yet: the words are read aloud instead
-        recording = false;
-      });
-    }
-    return audio;
-  };
-
   toggle.addEventListener("click", () => {
     playing = !playing;
     if (playing && index === seq.slides.length - 1 && elapsed === 0 && bar.style.width === "100%") {
       index = 0;
     }
-    if (playing) void ensureAudio().play().catch(() => undefined);
-    else {
-      audio?.pause();
-      stopVoice();
-    }
+    if (!playing) stopVoice();
     show();
   });
 
@@ -324,7 +378,6 @@ function player(root: HTMLElement, seq: Sequence): () => void {
       index = 0;
       elapsed = 0;
       bar.style.width = "0%";
-      if (audio !== undefined) audio.currentTime = 0;
       stopVoice();
       show();
     },
@@ -338,7 +391,6 @@ function player(root: HTMLElement, seq: Sequence): () => void {
   show();
   return () => {
     window.clearInterval(timer);
-    audio?.pause();
     stopVoice();
   };
 }
