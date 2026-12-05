@@ -9,6 +9,9 @@ export const ui = {
   nav_where: L("Where is she?", "她在哪里?", "সে কোথায়?"),
   nav_stories: L("Stories", "故事", "গল্প"),
   nav_daily: L("Daily verse", "每日经文", "দৈনিক পদ"),
+  save_favourite: L("Save to favourites", "加入收藏", "প্রিয় পদে সংরক্ষণ করুন"),
+  saved_verses: L("Saved favourites", "已收藏的经文", "সংরক্ষিত প্রিয় পদ"),
+  saved_verses_empty: L("Tap the heart on a verse to save it here.", "点击经文旁的爱心即可收藏。", "এখানে রাখতে পদের পাশে হৃদয় চিহ্নে চাপ দিন।"),
   favourites_waiting: L(
     "Favourites are saved on this device and will sync when the connection returns.",
     "收藏已保存在此设备上，恢复连接后会同步。",

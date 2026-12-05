@@ -114,6 +114,13 @@ export const dailyView: View = (root) => {
   const draw = (): void => {
     if (!mounted) return;
     const isFav = favourites?.has(shown.id) ?? false;
+    const saved = VERSES.filter((verse) => favourites?.has(verse.id));
+    const selectVerse = (verse: Verse): void => {
+      shown = verse;
+      message = "";
+      draw();
+      root.querySelector<HTMLElement>(".verse-card cite")?.focus();
+    };
     const kids: Child[] = [
       h("h2", {}, u("nav_daily")),
       h(
@@ -125,7 +132,7 @@ export const dailyView: View = (root) => {
           { class: "card verse-card" },
           h("small", {}, shown.id === verseOfDay(new Date()).id ? u("verse_today") : shown.ref),
           h("blockquote", {}, tr(shown.text)),
-          h("cite", {}, shown.ref),
+          h("cite", { tabindex: -1 }, shown.ref),
           h("p", { class: "thought" }, `🌟 ${tr(shown.thought)}`),
           h(
             "div",
@@ -139,7 +146,7 @@ export const dailyView: View = (root) => {
                 "aria-pressed": String(isFav),
                 onclick: () => favourites?.toggle(shown.id),
               },
-              isFav ? `♥ ${u("favourited")}` : `♡ ${u("favourite")}`,
+              isFav ? `♥ ${u("favourited")}` : `♡ ${u("save_favourite")}`,
             ),
             h(
               "button",
@@ -155,10 +162,19 @@ export const dailyView: View = (root) => {
               },
               `↗ ${u("share")}`,
             ),
+            h("a", { class: "btn", href: `#/memory/${shown.id}` }, u("nav_memory")),
           ),
           h("p", { class: "status", role: "status" }, message),
           favourites?.offline === true && h("p", { class: "note", role: "status" }, u("favourites_waiting")),
         ),
+      ),
+      h("section", { "aria-labelledby": "saved-verses" },
+        h("h3", { id: "saved-verses" }, u("saved_verses")),
+        saved.length === 0
+          ? h("p", { class: "note" }, u("saved_verses_empty"))
+          : h("div", { class: "archive" }, ...saved.map((verse) =>
+              h("button", { class: "mini", type: "button", onclick: () => selectVerse(verse) },
+                h("span", { "aria-hidden": "true" }, "♥"), h("small", {}, verse.ref)))),
       ),
       h("h3", {}, u("archive")),
       h(
@@ -171,11 +187,7 @@ export const dailyView: View = (root) => {
               class: `mini${v.id === shown.id ? " on" : ""}`,
               type: "button",
               style: `--hue:${v.hue}`,
-              onclick: () => {
-                shown = v;
-                message = "";
-                draw();
-              },
+              onclick: () => selectVerse(v),
             },
             h("span", { "aria-hidden": "true" }, favourites?.has(v.id) ? "♥" : v.emoji),
             h("small", {}, v.ref),

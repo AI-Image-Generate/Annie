@@ -125,6 +125,24 @@ cite { color: var(--muted); font-style: normal; }
 .bar-fill { height: 100%; width: 0; background: var(--coral); transition: width 0.2s linear; }
 
 /* daily */
+.memory-toolbar { margin-bottom: 16px; align-items: center; }
+.memory-toolbar label { display: grid; gap: 4px; }
+.memory-review h3 { margin-top: 0; }
+.memory-review small, .memory-ratings small { display: block; }
+.memory-ratings .btn { text-align: center; }
+.memory-editor { margin-top: 16px; }
+.memory-editor label { display: grid; gap: 5px; margin-bottom: 10px; }
+.memory-editor :is(input, textarea) {
+  min-width: 0;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.memory-editor textarea { resize: vertical; }
 .thought { color: var(--sea); font-weight: 600; }
 .archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .mini { --hue: 200; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 16px; border: 1px solid var(--line); background: hsl(var(--hue) 85% 92% / 0.9); cursor: pointer; font: inherit; color: #12323b; font-size: 1.6rem; }

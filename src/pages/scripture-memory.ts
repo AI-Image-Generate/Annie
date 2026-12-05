@@ -1,53 +1,27 @@
-import { L, LANGS, getLang, h, loadStored, saveStored, tr } from "../core";
-import type { Child, Lang, Text } from "../core";
+import { L, LANGS, getLang, h, pic, loadStored, saveStored, tr } from "../core";
+import type { Lang, Text } from "../core";
 import { VERSES } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 
-/**
- * Scripture memory: study a verse, hide it, type what you remember, and check it.
- *
- * Privacy: only the visitor's own verse wording and version label are kept, in this browser's local storage.
- * What is typed to practise is never stored or sent anywhere; it disappears when the page changes.
- */
-
 const STORE_KEY = "annie.scripture-memory.v1";
 const MAX_TEXT = 600;
 const MAX_LABEL = 40;
-/** At or above this share of matching characters the answer counts as "very close". */
-const CLOSE = 0.9;
-
 const T = {
   title: L("Scripture memory", "背经文", "বাইবেলের পদ মুখস্থ"),
-  intro: L(
-    "Pick a verse, read it, hide it, then type what you remember.",
-    "选一节经文,读一读,隐藏起来,然后默写您记得的内容。",
-    "একটি পদ বেছে নিন, পড়ুন, লুকান, তারপর যা মনে আছে লিখুন।",
-  ),
+
+  intro: L("Recall the verse from its picture and reference, then show the answer and rate yourself.", "看图片和经文出处回想经文，然后显示答案并给自己评分。", "ছবি ও পদের সূত্র দেখে মনে করুন, তারপর উত্তর দেখে নিজেকে মূল্যায়ন করুন।"),
   choose: L("Choose a verse", "选择经文", "পদ বেছে নিন"),
-  hide: L("Hide the verse", "隐藏经文", "পদটি লুকান"),
-  show: L("Show the verse", "显示经文", "পদটি দেখান"),
-  hiddenNote: L("The verse is hidden. Type what you remember.", "经文已隐藏。请默写您记得的内容。", "পদটি লুকানো আছে। যা মনে আছে লিখুন।"),
-  typeLabel: L("Type what you remember", "默写您记得的内容", "যা মনে আছে লিখুন"),
-  check: L("Check", "检查", "যাচাই করুন"),
-  clear: L("Clear", "清除", "মুছুন"),
-  tolerance: L(
-    "Capital letters, punctuation and spaces do not matter.",
-    "大小写、标点和空格都不影响结果。",
-    "বড় হাতের অক্ষর, যতিচিহ্ন ও ফাঁকা জায়গা বিবেচ্য নয়।",
-  ),
-  empty: L("Type something first.", "请先输入内容。", "আগে কিছু লিখুন।"),
-  match: L("Your answer matches!", "您的答案正确！", "আপনার উত্তর মিলেছে!"),
-  close: L(
-    "Very close ({n}% match). Look again and fix the small differences.",
-    "非常接近(吻合 {n}%)。再看一看,改正小差别。",
-    "খুব কাছাকাছি ({n}% মিল)। আবার দেখে ছোট পার্থক্যগুলো ঠিক করুন।",
-  ),
-  different: L(
-    "Not quite yet ({n}% match). Read the verse again and try once more.",
-    "还差一点(吻合 {n}%)。再读一遍经文,再试一次。",
-    "এখনও পুরোপুরি নয় ({n}% মিল)। পদটি আবার পড়ে আরেকবার চেষ্টা করুন।",
-  ),
+  show: L("Show answer", "显示答案", "উত্তর দেখুন"),
+  grade: L("How well did you remember?", "您记得怎么样？", "কতটা মনে ছিল?"),
+  again: L("Again", "重来", "আবার"),
+  hard: L("Hard", "困难", "কঠিন"),
+  good: L("Good", "良好", "ভালো"),
+  easy: L("Easy", "容易", "সহজ"),
+  due: L("Due for review: {n}", "待复习：{n}", "পর্যালোচনার জন্য বাকি: {n}"),
+  done: L("All caught up. Choose a verse to practise early.", "已完成复习。您可以选择一节经文提前练习。", "সব পর্যালোচনা শেষ। চাইলে আগেই একটি পদ অনুশীলন করুন।"),
+  next: L("Next review: {date}", "下次复习：{date}", "পরবর্তী পর্যালোচনা: {date}"),
+  review: L("Review due cards", "复习到期的卡片", "বাকি কার্ড পর্যালোচনা করুন"),
   edit: L("Edit wording or version", "修改经文用字或译本", "শব্দ বা সংস্করণ বদলান"),
   editWording: L("Verse wording", "经文用字", "পদের শব্দ"),
   editLabel: L("Bible version (optional)", "圣经译本(可选)", "বাইবেলের সংস্করণ (ঐচ্ছিক)"),
@@ -64,11 +38,7 @@ const T = {
   restored: L("Default wording restored.", "已恢复默认经文。", "ডিফল্ট শব্দ ফিরিয়ে আনা হয়েছে।"),
   defaultVersion: L("Default: Berean Standard Bible", "默认:和合本(CUV)", "ডিফল্ট: খসড়া অনুবাদ (পর্যালোচনা বাকি)"),
   yourVersion: L("Your wording", "您的经文用字", "আপনার শব্দ"),
-  privacy: L(
-    "Your edits stay on this device only. What you type to practise is never saved or sent.",
-    "您的修改只保存在本设备上。您为练习输入的内容不会被保存或发送。",
-    "আপনার পরিবর্তন শুধু এই ডিভাইসে থাকে। অনুশীলনে যা লেখেন তা কখনও সংরক্ষিত বা পাঠানো হয় না।",
-  ),
+  privacy: L("Custom wording and review schedules are saved in this browser.", "自定义经文和复习计划保存在此浏览器中。", "নিজের লেখা ও পর্যালোচনার সময়সূচি এই ব্রাউজারে সংরক্ষিত থাকে।"),
 } as const satisfies Record<string, Text>;
 
 // ---------- stored edits (validated) ----------
@@ -105,228 +75,203 @@ function parseEdits(raw: unknown): Edits | null {
   return out;
 }
 
-// ---------- checking what was typed ----------
 
-/** Letters, digits and combining marks only: no case, punctuation, symbols, spaces or invisible format characters. */
-export function foldForCompare(input: string): string {
-  return input.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}\p{Z}\p{Cc}\p{Cf}\s]/gu, "");
+const REVIEW_KEY = "annie.scripture-memory.reviews.v1";
+const MINUTE = 60_000;
+const DAY = 1440 * MINUTE;
+const MAX_INTERVAL = 365 * DAY;
+const RATINGS = ["again", "hard", "good", "easy"] as const;
+type Rating = typeof RATINGS[number];
+interface Review {
+  readonly due: number;
+  readonly interval: number;
 }
+type Reviews = Record<string, Review>;
 
-/** Edit distance between two strings, counted in whole characters (not UTF-16 halves). */
-function distance(a: readonly string[], b: readonly string[]): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current: number[] = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      current.push(Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1, (previous[j - 1] ?? 0) + cost));
+function parseReviews(raw: unknown): Reviews | null {
+  if (!isRecord(raw)) return null;
+  const reviews: Reviews = {};
+  for (const verse of VERSES) {
+    for (const lang of LANGS) {
+      const key = editKey(verse.id, lang.id);
+      const value = raw[key];
+      if (!isRecord(value)) continue;
+      const { due, interval } = value;
+      if (typeof due === "number" && Number.isFinite(due) && due >= 0 &&
+          due <= 8.64e15 && typeof interval === "number" &&
+          Number.isFinite(interval) && interval >= MINUTE && interval <= MAX_INTERVAL) {
+        reviews[key] = { due, interval };
+      }
     }
-    previous = current;
   }
-  return previous[b.length] ?? 0;
+  return reviews;
 }
 
-export type Verdict = "empty" | "match" | "close" | "different";
-
-/** Compare what was typed with the verse. `percent` is the share of matching characters after folding. */
-export function checkRecollection(typed: string, verseText: string): { verdict: Verdict; percent: number } {
-  const a = foldForCompare(typed);
-  const b = foldForCompare(verseText);
-  if (a === "") return { verdict: "empty", percent: 0 };
-  if (a === b) return { verdict: "match", percent: 100 };
-  const left = Array.from(a);
-  const right = Array.from(b);
-  const longest = Math.max(left.length, right.length);
-  const similarity = longest === 0 ? 0 : 1 - distance(left, right) / longest;
-  const percent = Math.max(0, Math.min(99, Math.floor(similarity * 100))); // never show 100% unless it is an exact match
-  return { verdict: similarity >= CLOSE ? "close" : "different", percent };
+function nextInterval(rating: Rating, previous: number): number {
+  if (rating === "again") return 10 * MINUTE;
+  const days = previous / DAY;
+  const { minimum, factor } = {
+    hard: { minimum: 1, factor: 1.2 },
+    good: { minimum: 3, factor: 2 },
+    easy: { minimum: 7, factor: 3 },
+  }[rating];
+  return Math.min(MAX_INTERVAL, Math.max(minimum, Math.ceil(days * factor)) * DAY);
 }
 
-// ---------- the page ----------
 
-const BOX = "width:100%;margin-top:10px;font:inherit;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);";
-const TONE: Readonly<Record<Verdict, string>> = {
-  empty: "background:#fff3cd;color:#5c4400;border:1px solid #f0d98a;",
-  match: "background:#c9f2d3;color:#11421f;border:1px solid #4caf6a;",
-  close: "background:#e3f4f7;color:#0a4d63;border:1px solid #bfe3ea;",
-  different: "background:#ffd5d5;color:#5c1111;border:1px solid #e06060;",
-};
 
 export const scriptureMemoryView: View = (root, param) => {
-  let edits: Edits = loadStored<Edits>(STORE_KEY, parseEdits, {});
-  let verse: Verse = VERSES.find((v) => v.id === param) ?? VERSES[0] ?? fallbackVerse();
-  let hidden = false;
-  let typed = "";
-  let outcome: { verdict: Verdict; percent: number } | undefined;
+  const lang = getLang();
+  let edits: Edits = loadStored(STORE_KEY, parseEdits, {});
+  let reviews: Reviews = loadStored(REVIEW_KEY, parseReviews, {});
+  const keyOf = (verse: Verse): string => editKey(verse.id, lang);
+  const dueCards = (): Verse[] => {
+    const now = Date.now();
+    const due = (verse: Verse): number => reviews[keyOf(verse)]?.due ?? 0;
+    return VERSES.filter((verse) => due(verse) <= now).sort((a, b) => due(a) - due(b));
+  };
+  let verse = VERSES.find((v) => v.id === param) ?? dueCards()[0];
+  let revealed = false;
   let editing = false;
   let message = "";
+  const locale = lang === "zh" ? "zh-Hans" : lang;
+  const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
+  const days = new Intl.NumberFormat(locale, { style: "unit", unit: "day", unitDisplay: "short" });
 
-  const lang = (): Lang => getLang();
-  const current = (): Edit | undefined => edits[editKey(verse.id, lang())];
-  const effectiveText = (): string => {
-    const own = current()?.text ?? "";
-    return own !== "" ? own : tr(verse.text);
-  };
-  const effectiveLabel = (): string => {
-    const own = current()?.label ?? "";
-    if (own !== "") return own;
-    return current()?.text ? tr(T.yourVersion) : tr(T.defaultVersion);
-  };
-
-  const store = (next: Edits): void => {
-    edits = next;
-    saveStored(STORE_KEY, edits);
-  };
-
-  const saveEdit = (text: string, label: string): void => {
-    const key = editKey(verse.id, lang());
-    const cleanText = text.trim().slice(0, MAX_TEXT);
-    const cleanLabel = label.trim().slice(0, MAX_LABEL);
-    const next: Record<string, Edit> = { ...edits };
-    const sameAsDefault = cleanText === tr(verse.text).trim();
-    const keptText = sameAsDefault ? "" : cleanText;
-    if (keptText === "" && cleanLabel === "") delete next[key];
-    else next[key] = { text: keptText, label: cleanLabel };
-    store(next);
-    message = tr(T.saved);
+  function choose(next: Verse | undefined, focus = false): void {
+    verse = next;
+    revealed = false;
     editing = false;
-    outcome = undefined;
-    draw();
-  };
+    message = "";
+    draw(focus ? "prompt" : undefined);
+  }
 
-  const restoreDefault = (): void => {
-    const next: Record<string, Edit> = { ...edits };
-    delete next[editKey(verse.id, lang())];
-    store(next);
-    message = tr(T.restored);
-    editing = false;
-    outcome = undefined;
-    draw();
-  };
-
-  const verdictText = (result: { verdict: Verdict; percent: number }): string => {
-    if (result.verdict === "empty") return tr(T.empty);
-    if (result.verdict === "match") return tr(T.match);
-    const template = result.verdict === "close" ? tr(T.close) : tr(T.different);
-    return template.replace("{n}", String(result.percent));
-  };
-
-  function draw(): void {
-    const picker = h(
-      "select",
-      {
-        "aria-label": tr(T.choose),
-        onchange: (e: Event) => {
-          const target = e.target;
-          if (!(target instanceof HTMLSelectElement)) return;
-          verse = VERSES.find((v) => v.id === target.value) ?? verse;
-          hidden = false;
-          typed = "";
-          outcome = undefined;
-          editing = false;
-          message = "";
-          draw();
-        },
+  function draw(focus?: "prompt" | "answer" | "edit"): void {
+    const due = dueCards();
+    const picker = h("select", {
+      "aria-label": tr(T.choose),
+      onchange: () => {
+        choose(VERSES.find((v) => v.id === picker.value));
+        root.querySelector("select")?.focus();
       },
-      ...VERSES.map((v) => h("option", { value: v.id, ...(v.id === verse.id ? { selected: true } : {}) }, v.ref)),
-    );
+    },
+    h("option", { value: "", disabled: true, selected: !verse }, tr(T.choose)),
+    ...VERSES.map((v) => h("option", { value: v.id, selected: v.id === verse?.id }, v.ref)));
 
-    const answer = h("textarea", {
-      rows: 4,
-      maxlength: MAX_TEXT,
-      autocomplete: "off",
-      autocapitalize: "off",
-      spellcheck: "false",
-      placeholder: tr(T.typeLabel),
-      "aria-label": tr(T.typeLabel),
-      style: BOX,
-    });
-    answer.value = typed;
-    answer.addEventListener("input", () => {
-      typed = answer.value;
-    });
-
-    const kids: Child[] = [
+    const section = h("section", { class: "memory-review" });
+    root.replaceChildren(
       h("h2", {}, tr(T.title)),
       h("p", { class: "lead" }, tr(T.intro)),
-      h("div", { class: "card" },
-        h("label", {}, h("strong", {}, tr(T.choose)), picker),
-        h("blockquote", { lang: lang() === "zh" ? "zh-Hans" : lang() }, hidden ? tr(T.hiddenNote) : effectiveText()),
-        h("cite", {}, `${verse.ref} · ${effectiveLabel()}`),
-        h("div", { class: "row" },
-          h("button", {
-            class: "btn",
-            type: "button",
-            onclick: () => {
-              hidden = !hidden;
-              draw();
-            },
-          }, hidden ? `👁 ${tr(T.show)}` : `🙈 ${tr(T.hide)}`),
-          h("button", {
-            class: "btn",
-            type: "button",
-            onclick: () => {
-              editing = !editing;
-              message = "";
-              draw();
-            },
-          }, `✏️ ${tr(T.edit)}`))),
-      h("div", { class: "card" },
-        h("label", {}, h("strong", {}, tr(T.typeLabel)), answer),
-        h("p", { class: "note" }, tr(T.tolerance)),
-        h("div", { class: "row" },
-          h("button", {
-            class: "btn primary",
-            type: "button",
-            onclick: () => {
-              outcome = checkRecollection(typed, effectiveText());
-              if (outcome.verdict !== "empty") hidden = false; // reveal the verse so they can compare
-              draw();
-            },
-          }, `✅ ${tr(T.check)}`),
-          h("button", {
-            class: "btn",
-            type: "button",
-            onclick: () => {
-              typed = "";
-              outcome = undefined;
-              draw();
-            },
-          }, tr(T.clear))),
-        outcome !== undefined && h("p", { role: "status", style: `${TONE[outcome.verdict]}margin:14px 0 0;padding:12px 14px;border-radius:12px;` }, verdictText(outcome))),
-    ];
+      h("div", { class: "row memory-toolbar" },
+        h("label", {}, tr(T.choose), picker),
+        h("span", { class: "note" }, tr(T.due).replace("{n}", String(due.length))),
+        due.length > 0 && verse?.id !== due[0]?.id
+          ? h("button", { class: "btn", type: "button", onclick: () => choose(dueCards()[0], true) }, tr(T.review))
+          : null,
+      ),
+      section,
+      h("p", { class: "note" }, tr(T.privacy)),
+    );
 
-    if (editing) {
-      const wording = h("textarea", { rows: 4, maxlength: MAX_TEXT, autocomplete: "off", spellcheck: "false", "aria-label": tr(T.editWording), style: BOX });
-      wording.value = effectiveText();
-      const label = h("input", { type: "text", maxlength: MAX_LABEL, autocomplete: "off", placeholder: tr(T.labelHint), "aria-label": tr(T.editLabel) });
-      label.value = current()?.label ?? "";
-      kids.push(
-        h("div", { class: "card" },
-          h("label", {}, h("strong", {}, tr(T.editWording)), wording),
-          h("label", {}, h("strong", {}, tr(T.editLabel)), label),
-          h("p", { class: "note" }, tr(T.editScope)),
-          h("div", { class: "row" },
-            h("button", { class: "btn primary", type: "button", onclick: () => saveEdit(wording.value, label.value) }, tr(T.save)),
-            h("button", { class: "btn", type: "button", disabled: current() === undefined, onclick: restoreDefault }, tr(T.restore)),
-            h("button", { class: "btn", type: "button", onclick: () => { editing = false; draw(); } }, tr(T.cancel)))),
-      );
+    const current = verse;
+    if (!current) {
+      const nextDue = Math.min(...VERSES.map((v) => reviews[keyOf(v)]?.due ?? Infinity));
+      const done = h("p", { class: "card", tabindex: -1 }, tr(T.done),
+        Number.isFinite(nextDue) ? h("small", {}, tr(T.next).replace("{date}", formatDate.format(nextDue))) : null);
+      section.append(done);
+      if (focus === "prompt") done.focus();
+      return;
     }
 
-    if (message !== "") kids.push(h("p", { class: "note", role: "status" }, message));
-    kids.push(h("p", { class: "note" }, `🔒 ${tr(T.privacy)}`));
+    const key = keyOf(current);
+    const edit = edits[key];
+    const text = edit?.text || tr(current.text);
+    const version = edit?.label || (edit?.text ? tr(T.yourVersion) : tr(T.defaultVersion));
+    const review = reviews[key];
+    const heading = h("h3", { tabindex: -1 }, current.ref);
+    const answer = h("blockquote", { lang: locale, tabindex: -1 }, text);
+    const show = h("button", {
+      class: "btn primary", type: "button",
+      onclick: () => { revealed = true; draw("answer"); },
+    }, tr(T.show));
+    const ratingButtons = RATINGS.map((rating) => {
+      const interval = nextInterval(rating, review?.interval ?? 0);
+      const delay = interval < DAY ? minutes.format(interval / MINUTE) : days.format(interval / DAY);
+      return h("button", {
+        class: rating === "good" ? "btn primary" : "btn", type: "button",
+        onclick: () => {
+          reviews = { ...reviews, [key]: { due: Date.now() + interval, interval } };
+          saveStored(REVIEW_KEY, reviews);
+          choose(dueCards()[0], true);
+        },
+      }, tr(T[rating]), h("small", {}, delay));
+    });
+    section.append(h("div", { class: "daily" },
+      h("figure", { class: "stage" }, pic(current.id, current.ref, current)),
+      h("div", { class: "card verse-card" },
+        heading,
+        revealed ? answer : null,
+        h("p", { class: "note" }, version),
+        review && review.due > Date.now()
+          ? h("p", { class: "note" }, tr(T.next).replace("{date}", formatDate.format(review.due)))
+          : null,
+        revealed
+          ? h("div", {}, h("p", {}, tr(T.grade)), h("div", { class: "row memory-ratings" }, ...ratingButtons))
+          : show,
+        h("div", { class: "row" },
+          h("button", {
+            class: "btn", type: "button", "aria-expanded": String(editing),
+            onclick: () => { editing = !editing; message = ""; draw(editing ? "edit" : "prompt"); },
+          }, tr(T.edit))),
+        message ? h("p", { class: "note", role: "status" }, message) : null,
+      ),
+    ));
 
-    root.replaceChildren(...kids.filter((k): k is Node => k instanceof Node));
+    if (editing) {
+      const wording = h("textarea", { rows: 4, maxlength: MAX_TEXT });
+      wording.value = text;
+      const label = h("input", { type: "text", maxlength: MAX_LABEL, placeholder: tr(T.labelHint) });
+      label.value = edit?.label ?? "";
+      const save = (nextText: string, nextLabel: string, notice: string): void => {
+        const next = { ...edits };
+        if (nextText === "" && nextLabel === "") delete next[key];
+        else next[key] = { text: nextText, label: nextLabel };
+        edits = next;
+        saveStored(STORE_KEY, edits);
+        if ((nextText || tr(current.text)) !== text && review) {
+          delete reviews[key];
+          saveStored(REVIEW_KEY, reviews);
+        }
+        editing = false;
+        revealed = false;
+        message = notice;
+        draw("prompt");
+      };
+      section.append(h("form", {
+        class: "card memory-editor",
+        onsubmit: (event: Event) => {
+          event.preventDefault();
+          const value = wording.value.trim();
+          save(value === tr(current.text).trim() ? "" : value, label.value.trim(), tr(T.saved));
+        },
+      },
+      h("label", {}, tr(T.editWording), wording),
+      h("label", {}, tr(T.editLabel), label),
+      h("p", { class: "note" }, tr(T.editScope)),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "submit" }, tr(T.save)),
+        h("button", { class: "btn", type: "button", disabled: !edit,
+          onclick: () => save("", "", tr(T.restored)) }, tr(T.restore)),
+        h("button", { class: "btn", type: "button",
+          onclick: () => { editing = false; draw("prompt"); } }, tr(T.cancel)),
+      )));
+      if (focus === "edit") wording.focus();
+    }
+    if (focus === "prompt") heading.focus();
+    if (focus === "answer") answer.focus();
   }
 
   draw();
-  return () => {
-    typed = ""; // practice text is never kept
-    outcome = undefined;
-  };
+  return undefined;
 };
-
-/** Only reached if the verse list were ever empty; keeps the page from crashing. */
-function fallbackVerse(): Verse {
-  return { id: "none", ref: "", text: L("", "", ""), thought: L("", "", ""), emoji: "📖", hue: 200 };
-}
