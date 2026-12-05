@@ -1,4 +1,4 @@
-import { fill, h, loadPicture, loadStored, parseStringArray, pic, saveStored, shuffle, tr } from "../core";
+import { fill, getLang, h, loadPicture, loadStored, pic, saveStored, shuffle, tr } from "../core";
 import type { Child } from "../core";
 import { u } from "../ui-text";
 import { QUESTIONS, STORY_NAMES, quizImage } from "../data/quiz";
@@ -291,8 +291,33 @@ const JAR_KEY = "annie.jar";
 const MAX_NOTES = 100;
 const MAX_NOTE_LENGTH = 140;
 
+interface JarNote {
+  readonly text: string;
+  readonly createdAt: string | null;
+}
+
+function parseJarNotes(raw: unknown): JarNote[] | null {
+  if (!Array.isArray(raw)) return null;
+  const notes: JarNote[] = [];
+  for (const entry of raw) {
+    if (typeof entry === "string") {
+      notes.push({ text: entry, createdAt: null });
+    } else if (entry !== null && typeof entry === "object" && "text" in entry && typeof entry.text === "string") {
+      const timestamp = "createdAt" in entry ? entry.createdAt : null;
+      const time = typeof timestamp === "string" ? Date.parse(timestamp) : NaN;
+      notes.push({ text: entry.text, createdAt: Number.isFinite(time) ? new Date(time).toISOString() : null });
+    }
+    if (notes.length === MAX_NOTES) break;
+  }
+  return notes;
+}
+
 export const jarView: View = (root) => {
-  let notes = loadStored(JAR_KEY, parseStringArray, []).slice(0, MAX_NOTES);
+  let notes = loadStored(JAR_KEY, parseJarNotes, []);
+  const dateTime = new Intl.DateTimeFormat(getLang(), { dateStyle: "medium", timeStyle: "short" });
+  const stamp = (note: JarNote): HTMLElement => note.createdAt
+    ? h("time", { class: "note jar-stamp", datetime: note.createdAt }, dateTime.format(new Date(note.createdAt)))
+    : h("small", { class: "note jar-stamp" }, u("jar_date_unknown"));
   let pulled: number | undefined;
   let editIndex: number | undefined;
   let draft = "";
@@ -305,7 +330,7 @@ export const jarView: View = (root) => {
   const add = (): void => {
     const text = input.value.trim().slice(0, MAX_NOTE_LENGTH);
     if (!text) return;
-    notes = [text, ...notes].slice(0, MAX_NOTES);
+    notes = [{ text, createdAt: new Date().toISOString() }, ...notes].slice(0, MAX_NOTES);
     if (pulled !== undefined) pulled = pulled + 1 < notes.length ? pulled + 1 : undefined;
     if (editIndex !== undefined) editIndex = editIndex + 1 < notes.length ? editIndex + 1 : undefined;
     saveStored(JAR_KEY, notes);
@@ -316,7 +341,7 @@ export const jarView: View = (root) => {
   };
 
   const draw = (): void => {
-    const pulledNote = pulled === undefined ? "" : notes[pulled] ?? "";
+    const pulledNote = pulled === undefined ? undefined : notes[pulled];
     const summary = h("summary", {}, u("jar_manage"));
     const rows = notes.map((note, index) => {
       const editing = editIndex === index;
@@ -327,7 +352,7 @@ export const jarView: View = (root) => {
         class: "btn jar-icon", type: "button", "data-edit-note": String(index),
         "aria-label": u("jar_edit"), title: u("jar_edit"), onclick: () => {
           editIndex = index;
-          draft = note;
+          draft = note.text;
           message = "";
           draw();
           root.querySelector("textarea")?.focus();
@@ -337,7 +362,7 @@ export const jarView: View = (root) => {
         if (save) {
           const text = draft.trim().slice(0, MAX_NOTE_LENGTH);
           if (!text) { field.focus(); return; }
-          notes[index] = text;
+          notes[index] = { ...note, text };
           saveStored(JAR_KEY, notes);
           message = u("jar_saved");
         }
@@ -347,7 +372,7 @@ export const jarView: View = (root) => {
         root.querySelector<HTMLButtonElement>(`[data-edit-note="${index}"]`)?.focus();
       };
       return h("tr", {},
-        h("td", {}, editing ? field : note),
+        h("td", {}, editing ? field : note.text, stamp(note)),
         h("td", { class: "jar-actions" },
           editing
             ? h("button", { class: "btn primary", type: "button", onclick: () => finish(true) }, u("jar_save"))
@@ -401,7 +426,7 @@ export const jarView: View = (root) => {
           }, `🎲 ${u("jar_pull")}`),
         ),
         h("p", { class: "note" }, u("jar_note")),
-        pulledNote ? h("p", { class: "pulled", role: "status", tabindex: -1 }, `💛 ${pulledNote}`) : null,
+        pulledNote ? h("p", { class: "pulled", role: "status", tabindex: -1 }, `💛 ${pulledNote.text}`, stamp(pulledNote)) : null,
       ),
       details,
     );

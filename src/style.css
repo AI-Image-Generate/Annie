@@ -190,6 +190,7 @@ select, input[type="text"], input[type="email"], input[type="password"] { width:
 .jar-table .jar-actions:has(.primary) { white-space: normal; }
 .jar-table .jar-actions .btn { white-space: nowrap; }
 .jar-table textarea { resize: vertical; }
+.jar-stamp { display: block; margin-top: 4px; font-size: .85rem; font-weight: 400; }
 .pulled { font-size: 1.2rem; font-weight: 700; color: var(--coral); }
 
 /* about */

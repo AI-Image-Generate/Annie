@@ -93,6 +93,7 @@ export const ui = {
   jar_save: L("Save", "保存", "সংরক্ষণ করুন"),
   jar_cancel: L("Cancel", "取消", "বাতিল"),
   jar_saved: L("Note saved.", "便条已保存。", "নোট সংরক্ষিত হয়েছে।"),
+  jar_date_unknown: L("Date and time not recorded", "未记录日期和时间", "তারিখ ও সময় রেকর্ড করা হয়নি"),
   jar_removed: L("Note removed.", "便条已删除。", "নোট সরানো হয়েছে।"),
   remove: L("Remove", "删除", "মুছো"),
   about_title: L("Meet Annie", "认识安妮", "অ্যানির সাথে পরিচয়"),
