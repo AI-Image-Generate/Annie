@@ -1,4 +1,4 @@
-import { fill, h, loadPicture, loadStored, parseStringArray, pic, pick, saveStored, shuffle, tr } from "../core";
+import { fill, h, loadPicture, loadStored, parseStringArray, pic, saveStored, shuffle, tr } from "../core";
 import type { Child } from "../core";
 import { u } from "../ui-text";
 import { QUESTIONS, STORY_NAMES, quizImage } from "../data/quiz";
@@ -289,36 +289,118 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 
 const JAR_KEY = "annie.jar";
 const MAX_NOTES = 100;
+const MAX_NOTE_LENGTH = 140;
 
 export const jarView: View = (root) => {
-  let notes = loadStored<string[]>(JAR_KEY, parseStringArray, []).slice(0, MAX_NOTES);
-  let pulled = "";
-  const input = h("input", { type: "text", maxlength: 140, placeholder: u("jar_hint"), "aria-label": u("jar_hint") });
+  let notes = loadStored(JAR_KEY, parseStringArray, []).slice(0, MAX_NOTES);
+  let pulled: number | undefined;
+  let editIndex: number | undefined;
+  let draft = "";
+  let tableOpen = false;
+  let message = "";
+  const input = h("input", {
+    type: "text", maxlength: MAX_NOTE_LENGTH, placeholder: u("jar_hint"), "aria-label": u("jar_hint"),
+  });
 
   const add = (): void => {
-    const text = input.value.trim().slice(0, 140);
-    if (text === "") return;
+    const text = input.value.trim().slice(0, MAX_NOTE_LENGTH);
+    if (!text) return;
     notes = [text, ...notes].slice(0, MAX_NOTES);
+    if (pulled !== undefined) pulled = pulled + 1 < notes.length ? pulled + 1 : undefined;
+    if (editIndex !== undefined) editIndex = editIndex + 1 < notes.length ? editIndex + 1 : undefined;
     saveStored(JAR_KEY, notes);
     input.value = "";
+    message = "";
     draw();
+    input.focus();
   };
 
   const draw = (): void => {
+    const pulledNote = pulled === undefined ? "" : notes[pulled] ?? "";
+    const summary = h("summary", {}, u("jar_manage"));
+    const rows = notes.map((note, index) => {
+      const editing = editIndex === index;
+      const field = h("textarea", { rows: 2, maxlength: MAX_NOTE_LENGTH, "aria-label": u("jar_entry") });
+      field.value = draft;
+      field.addEventListener("input", () => { draft = field.value; });
+      const editButton = h("button", {
+        class: "btn", type: "button", "data-edit-note": String(index), onclick: () => {
+          editIndex = index;
+          draft = note;
+          message = "";
+          draw();
+          root.querySelector("textarea")?.focus();
+        },
+      }, u("jar_edit"));
+      const finish = (save: boolean): void => {
+        if (save) {
+          const text = draft.trim().slice(0, MAX_NOTE_LENGTH);
+          if (!text) { field.focus(); return; }
+          notes[index] = text;
+          saveStored(JAR_KEY, notes);
+          message = u("jar_saved");
+        }
+        editIndex = undefined;
+        draft = "";
+        draw();
+        root.querySelector<HTMLButtonElement>(`[data-edit-note="${index}"]`)?.focus();
+      };
+      return h("tr", {},
+        h("td", {}, editing ? field : note),
+        h("td", { class: "jar-actions" },
+          editing
+            ? h("button", { class: "btn primary", type: "button", onclick: () => finish(true) }, u("jar_save"))
+            : editButton,
+          editing
+            ? h("button", { class: "btn", type: "button", onclick: () => finish(false) }, u("jar_cancel"))
+            : h("button", { class: "btn", type: "button", onclick: () => {
+                notes.splice(index, 1);
+                if (pulled === index) pulled = undefined;
+                else if (pulled !== undefined && pulled > index) pulled -= 1;
+                if (editIndex !== undefined && editIndex > index) editIndex -= 1;
+                saveStored(JAR_KEY, notes);
+                message = u("jar_removed");
+                draw();
+                (root.querySelector<HTMLButtonElement>(`[data-edit-note="${index}"]`) ?? root.querySelector("summary"))?.focus();
+              } }, u("remove")),
+        ),
+      );
+    });
+    const details = h("details", { class: "card editable-table jar-table", open: tableOpen }, summary,
+      notes.length === 0 ? h("p", {}, u("jar_empty")) : h("div", { class: "editable-table-scroll" },
+        h("table", { "aria-label": u("jar_manage") },
+          h("thead", {}, h("tr", {},
+            h("th", { scope: "col" }, u("jar_entry")),
+            h("th", { scope: "col" }, u("jar_actions")),
+          )),
+          h("tbody", {}, ...rows),
+        ),
+      ),
+      h("p", { class: "note", role: "status" }, message),
+    );
+    details.addEventListener("toggle", () => { if (details.isConnected) tableOpen = details.open; });
+
     root.replaceChildren(
       h("h2", {}, u("nav_jar")),
-      h("div", { class: "card jar-form" }, input,
+      h("form", {
+        class: "card jar-form",
+        onsubmit: (event: Event) => { event.preventDefault(); add(); },
+      }, input,
         h("div", { class: "row" },
-          h("button", { class: "btn primary", type: "button", onclick: add }, `🫙 ${u("jar_add")}`),
-          h("button", { class: "btn", type: "button", disabled: notes.length === 0, onclick: () => { pulled = pick(notes) ?? ""; draw(); } }, `🎲 ${u("jar_pull")}`)),
+          h("button", { class: "btn primary", type: "submit" }, `🫙 ${u("jar_add")}`),
+          h("button", {
+            class: "btn", type: "button", disabled: notes.length === 0,
+            onclick: () => {
+              pulled = Math.floor(Math.random() * notes.length);
+              draw();
+              root.querySelector<HTMLElement>(".pulled")?.focus();
+            },
+          }, `🎲 ${u("jar_pull")}`),
+        ),
         h("p", { class: "note" }, u("jar_note")),
-        pulled !== "" && h("p", { class: "pulled", role: "status" }, `💛 ${pulled}`)),
-      notes.length === 0
-        ? h("p", { class: "lead" }, u("jar_empty"))
-        : h("div", { class: "chits" },
-            ...notes.map((n, i) => h("div", { class: "chit", style: `--hue:${(i * 47) % 360}` },
-              h("span", {}, n),
-              h("button", { class: "x", type: "button", "aria-label": u("remove"), onclick: () => { notes = notes.filter((_, j) => j !== i); saveStored(JAR_KEY, notes); draw(); } }, "×")))),
+        pulledNote ? h("p", { class: "pulled", role: "status", tabindex: -1 }, `💛 ${pulledNote}`) : null,
+      ),
+      details,
     );
   };
   draw();

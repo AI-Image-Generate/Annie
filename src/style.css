@@ -132,7 +132,7 @@ cite { color: var(--muted); font-style: normal; }
 .memory-ratings .btn { text-align: center; }
 .memory-editor { margin-top: 16px; }
 .memory-editor label { display: grid; gap: 5px; margin-bottom: 10px; }
-.memory-editor :is(input, textarea), .memory-deck :is(input[type="text"], textarea) {
+.memory-editor :is(input, textarea), .editable-table :is(input[type="text"], textarea) {
   min-width: 0;
   width: 100%;
   padding: 10px;
@@ -143,15 +143,16 @@ cite { color: var(--muted); font-style: normal; }
   font: inherit;
 }
 .memory-editor textarea { resize: vertical; }
-.memory-deck { margin-top: 16px; }
-.memory-deck summary { cursor: pointer; font-weight: 700; }
-.memory-table-scroll { overflow-x: auto; margin-top: 12px; }
-.memory-deck table { border-collapse: collapse; width: 100%; min-width: 42rem; }
-.memory-deck th, .memory-deck td { padding: 8px; border-bottom: 1px solid var(--line); text-align: start; }
-.memory-deck th[scope="row"] { white-space: nowrap; }
+.editable-table { margin-top: 16px; }
+.editable-table summary { cursor: pointer; font-weight: 700; }
+.editable-table-scroll { overflow-x: auto; margin-top: 12px; }
+.editable-table table { border-collapse: collapse; width: 100%; }
+.editable-table th, .editable-table td { padding: 8px; border-bottom: 1px solid var(--line); text-align: start; }
+.editable-table th[scope="row"] { white-space: nowrap; }
+.editable-table td .btn { margin: 2px; }
+.memory-deck table { min-width: 42rem; }
 .memory-deck td:nth-child(2) { width: 42%; }
 .memory-deck td:nth-child(3) { width: 20%; }
-.memory-deck td .btn { margin: 2px; }
 .thought { color: var(--sea); font-weight: 600; }
 .archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
 .mini { --hue: 200; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border-radius: 16px; border: 1px solid var(--line); background: hsl(var(--hue) 85% 92% / 0.9); cursor: pointer; font: inherit; color: #12323b; font-size: 1.6rem; }
@@ -176,10 +177,9 @@ cite { color: var(--muted); font-style: normal; }
 select, input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 10px; font: inherit; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 
 /* jar */
-.chits { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 16px; }
-.chit { --hue: 50; position: relative; padding: 16px 34px 16px 16px; border-radius: 14px; background: hsl(var(--hue) 90% 88%); color: #2a2a2a; box-shadow: var(--shadow); transform: rotate(-1deg); }
-.chit:nth-child(even) { transform: rotate(1.2deg); }
-.chit .x { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: #555; }
+.jar-table td { overflow-wrap: anywhere; }
+.jar-table .jar-actions { width: 1%; }
+.jar-table textarea { resize: vertical; }
 .pulled { font-size: 1.2rem; font-weight: 700; color: var(--coral); }
 
 /* about */

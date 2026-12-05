@@ -228,8 +228,8 @@ export const scriptureMemoryView: View = (root, param) => {
         );
       })),
     );
-    const details = h("details", { class: "card memory-deck", open: tableOpen },
-      h("summary", {}, tr(T.editDeck)), h("div", { class: "memory-table-scroll" }, table));
+    const details = h("details", { class: "card editable-table memory-deck", open: tableOpen },
+      h("summary", {}, tr(T.editDeck)), h("div", { class: "editable-table-scroll" }, table));
     details.addEventListener("toggle", () => { if (details.isConnected) tableOpen = details.open; });
     return details;
   }
