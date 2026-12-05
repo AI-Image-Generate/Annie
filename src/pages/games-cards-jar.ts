@@ -221,13 +221,18 @@ interface Blank {
 }
 
 const WORD = /[\p{L}\p{M}]+/gu;
-const HAN_PAIR = /\p{Script=Han}{2}/gu;
+const chineseWords = new Intl.Segmenter("zh", { granularity: "word" });
 
 function wordsOf(text: string, zh: boolean): { word: string; index: number }[] {
   const out: { word: string; index: number }[] = [];
-  for (const m of text.matchAll(zh ? HAN_PAIR : WORD)) {
-    if (!zh && [...m[0]].length < 4) continue;
-    if (zh && /[的是了在和不我你他她它也都就这那有]/u.test(m[0])) continue;
+  if (zh) {
+    for (const { segment, index, isWordLike } of chineseWords.segment(text)) {
+      if (isWordLike && /^\p{Script=Han}{2,}$/u.test(segment)) out.push({ word: segment, index });
+    }
+    return out;
+  }
+  for (const m of text.matchAll(WORD)) {
+    if ([...m[0]].length < 4) continue;
     out.push({ word: m[0], index: m.index });
   }
   return out;
@@ -258,15 +263,17 @@ function finishVerse(root: HTMLElement): undefined {
     }
     if (verse === undefined || blank === undefined) return;
     const right = blank.word;
-    const others = new Set<string>();
+    const others = new Map<string, string>();
     for (const v of shuffle(VERSES)) {
       for (const w of wordsOf(tr(v.text), zh)) {
-        if (w.word.toLowerCase() !== right.toLowerCase()) others.add(w.word);
+        const key = w.word.normalize("NFC").toLowerCase();
+        if (key !== right.normalize("NFC").toLowerCase()) others.set(key, w.word);
       }
       if (others.size > 60) break;
     }
-    const sameSize = shuffle([...others]).filter((w) => Math.abs([...w].length - [...right].length) <= 2);
-    options = shuffle([right, ...(sameSize.length >= 3 ? sameSize : shuffle([...others])).slice(0, 3)]);
+    const distractors = shuffle([...others.values()]);
+    const sameSize = distractors.filter((w) => Math.abs([...w].length - [...right].length) <= 2);
+    options = shuffle([right, ...(sameSize.length >= 3 ? sameSize : distractors).slice(0, 3)]);
     answered = undefined;
     draw();
   };
