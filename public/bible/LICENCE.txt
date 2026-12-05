@@ -1,0 +1,7 @@
+Bible texts bundled with Annie's Bible Journey
+
+bsb  - Berean Standard Bible: public domain (https://berean.bible/terms.htm).
+cuv  - Chinese Union Version (simplified): public domain.
+obcv - Open Bengali Contemporary Version: (c) 2022 Biblica, Inc., CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The original work by Biblica, Inc. is available for free at www.biblica.com and open.bible. Reformatted into per-book JSON for this site; the wording is unchanged.
+
+Source files: eBible.org USFM downloads.

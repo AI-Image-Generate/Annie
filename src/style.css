@@ -247,3 +247,9 @@ select, input[type="text"], input[type="email"], input[type="password"] { width:
   .auth-card h2 { font-size: 34px; }
 }
 body:has(.auth-page) #app { max-width: none; padding: 0; }
+
+/* Scripture Memory: add verses and hidden rows */
+.memory-add { margin-top: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.memory-add .row { align-items: end; flex-wrap: wrap; gap: 10px; }
+.memory-add select { max-width: 100%; }
+.memory-hidden { opacity: 0.6; }

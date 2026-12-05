@@ -4,9 +4,24 @@ import { VERSES } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
+import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText } from "../bible";
+import type { BibleVersionId } from "../bible";
+import { closestPicture } from "../data/closest-picture";
+import {
+  CUSTOM_KEY, HIDDEN_KEY, MAX_CUSTOM, MAX_CUSTOM_LABEL, MAX_CUSTOM_TEXT, MAX_PASSAGE,
+  customId, parseCustom, parseHidden,
+} from "../data/custom-verses";
+import type { CustomVerse } from "../data/custom-verses";
 
 const STORE_KEY = "annie.scripture-memory.v1";
-const MAX_TEXT = 600;
+const MAX_TEXT = MAX_CUSTOM_TEXT;
+
+/** A verse as the deck shows it: a built-in verse or one the visitor added. */
+interface Card extends Verse {
+  readonly picture: string;
+  readonly version: Text;
+  readonly custom: boolean;
+}
 const MAX_LABEL = 40;
 const T = {
   title: L("Scripture memory", "背经文", "বাইবেলের পদ মুখস্থ"),
@@ -47,7 +62,37 @@ const T = {
   restored: L("Default wording restored.", "已恢复默认经文。", "ডিফল্ট শব্দ ফিরিয়ে আনা হয়েছে।"),
   defaultVersion: L("Default: Berean Standard Bible", "默认:和合本(CUV)", "ডিফল্ট: খসড়া অনুবাদ (পর্যালোচনা বাকি)"),
   yourVersion: L("Your wording", "您的经文用字", "আপনার শব্দ"),
-  privacy: L("Custom wording and review schedules are saved in this browser.", "自定义经文和复习计划保存在此浏览器中。", "নিজের লেখা ও পর্যালোচনার সময়সূচি এই ব্রাউজারে সংরক্ষিত থাকে।"),
+  privacy: L("Custom wording, added verses and review schedules are saved in this browser.", "自定义经文、添加的经文和复习计划保存在此浏览器中。", "নিজের লেখা, যোগ করা পদ ও পর্যালোচনার সময়সূচি এই ব্রাউজারে সংরক্ষিত থাকে।"),
+  addVerses: L("Add verses", "添加经文", "পদ যোগ করুন"),
+  book: L("Bible book", "圣经书卷", "বাইবেলের পুস্তক"),
+  chapter: L("Chapter", "章", "অধ্যায়"),
+  fromVerse: L("From verse", "起始节", "শুরুর পদ"),
+  toVerse: L("To verse", "结束节", "শেষ পদ"),
+  fillFrom: L("Fill the wording from", "经文用字取自", "শব্দ নেওয়া হবে"),
+  loading: L("Loading the wording…", "正在载入经文…", "পদ লোড হচ্ছে…"),
+  loadFailed: L("The wording could not be loaded. Type or paste it instead.", "无法载入经文,请自行输入或粘贴。", "পদ লোড করা যায়নি। নিজে লিখুন বা পেস্ট করুন।"),
+  addHint: L(
+    "Choose a passage, check or change the wording and version, then save.",
+    "选择经文,检查或修改经文用字和译本,然后保存。",
+    "অংশটি বেছে নিন, শব্দ ও সংস্করণ দেখে নিন বা বদলান, তারপর সংরক্ষণ করুন।",
+  ),
+  addSave: L("Save verse", "保存经文", "পদ সংরক্ষণ করুন"),
+  added: L("Added to your deck.", "已添加到您的卡组。", "আপনার সেটে যোগ হয়েছে।"),
+  already: L("That passage is already in your deck.", "该经文已在您的卡组中。", "এই অংশটি আপনার সেটে আগেই আছে।"),
+  tooMany: L("Your deck is full. Hide or edit an existing verse instead.", "卡组已满。请隐藏或修改现有经文。", "আপনার সেট ভরে গেছে। আগের পদ লুকান বা বদলান।"),
+  tooLong: L("Choose at most 30 verses at a time.", "一次最多选择30节经文。", "একবারে সর্বোচ্চ ৩০টি পদ বেছে নিন।"),
+  noWording: L("Please fill in the verse wording.", "请填写经文用字。", "অনুগ্রহ করে পদের শব্দ লিখুন।"),
+  hide: L("Hide", "隐藏", "লুকান"),
+  unhide: L("Unhide", "取消隐藏", "দেখান"),
+  hiddenNote: L("Hidden: not tested", "已隐藏:不会测试", "লুকানো: পরীক্ষায় আসবে না"),
+  hidden: L("Hidden from the deck.", "已从卡组隐藏。", "সেট থেকে লুকানো হয়েছে।"),
+  shown: L("Back in the deck.", "已放回卡组。", "সেটে ফিরিয়ে আনা হয়েছে।"),
+  yourVerse: L("Your own verse", "您添加的经文", "আপনার যোগ করা পদ"),
+  credits: L(
+    "Texts: Berean Standard Bible (public domain), Chinese Union Version (public domain), and Open Bengali Contemporary Version, © Biblica, Inc., CC BY-SA 4.0 (original at open.bible; reformatted for this site).",
+    "经文来源:Berean Standard Bible(公有领域)、和合本(公有领域)、Open Bengali Contemporary Version(© Biblica, Inc.,CC BY-SA 4.0,原文见 open.bible;已为本网站重新排版)。",
+    "পদের উৎস: Berean Standard Bible (পাবলিক ডোমেইন), চীনা ইউনিয়ন সংস্করণ (পাবলিক ডোমেইন) এবং Open Bengali Contemporary Version, © Biblica, Inc., CC BY-SA 4.0 (মূল open.bible-এ; এই সাইটের জন্য নতুন বিন্যাসে)।",
+  ),
 } as const satisfies Record<string, Text>;
 
 // ---------- stored edits (validated) ----------
@@ -64,7 +109,7 @@ const editKey = (verseId: string, lang: Lang): string => `${verseId}|${lang}`;
 const isRecord = (raw: unknown): raw is Record<string, unknown> => typeof raw === "object" && raw !== null && !Array.isArray(raw);
 
 /** Keep only well-formed edits for verses and languages that exist; trim and cap lengths. */
-function parseEdits(raw: unknown): Edits | null {
+function parseEdits(raw: unknown, ids: ReadonlySet<string>): Edits | null {
   if (!isRecord(raw)) return null;
   const out: Record<string, Edit> = {};
   for (const [key, value] of Object.entries(raw)) {
@@ -72,7 +117,7 @@ function parseEdits(raw: unknown): Edits | null {
     const verseId = parts[0];
     const lang = parts[1];
     if (parts.length !== 2 || verseId === undefined || lang === undefined) continue;
-    if (!VERSES.some((v) => v.id === verseId) || !LANGS.some((l) => l.id === lang)) continue;
+    if (!ids.has(verseId) || !LANGS.some((l) => l.id === lang)) continue;
     if (!isRecord(value)) continue;
     const text = value["text"];
     const label = value["label"];
@@ -97,12 +142,12 @@ interface Review {
 }
 type Reviews = Record<string, Review>;
 
-function parseReviews(raw: unknown): Reviews | null {
+function parseReviews(raw: unknown, ids: ReadonlySet<string>): Reviews | null {
   if (!isRecord(raw)) return null;
   const reviews: Reviews = {};
-  for (const verse of VERSES) {
+  for (const id of ids) {
     for (const lang of LANGS) {
-      const key = editKey(verse.id, lang.id);
+      const key = editKey(id, lang.id);
       const value = raw[key];
       if (!isRecord(value)) continue;
       const { due, interval } = value;
@@ -134,17 +179,40 @@ export const scriptureMemoryView: View = (root, param) => {
   const favourites = accountFavourites();
   let favouriteDeck = param === "favourites";
   let tableOpen = false;
-  let edits: Edits = loadStored(STORE_KEY, parseEdits, {});
-  let reviews: Reviews = loadStored(REVIEW_KEY, parseReviews, {});
+  let custom: readonly CustomVerse[] = loadStored(CUSTOM_KEY, parseCustom, []);
+  let hidden: ReadonlySet<string> = loadStored(HIDDEN_KEY, parseHidden, new Set<string>());
+  const knownIds = (): Set<string> => new Set([...VERSES.map((v) => v.id), ...custom.map((c) => c.id)]);
+  let edits: Edits = loadStored(STORE_KEY, (raw) => parseEdits(raw, knownIds()), {});
+  let reviews: Reviews = loadStored(REVIEW_KEY, (raw) => parseReviews(raw, knownIds()), {});
   const keyOf = (verse: Verse): string => editKey(verse.id, lang);
-  const cards = (): readonly Verse[] =>
-    favouriteDeck ? VERSES.filter((verse) => favourites?.has(verse.id)) : VERSES;
-  const dueCards = (): Verse[] => {
+  const builtIn = (v: Verse): Card => ({ ...v, picture: v.id, version: T.defaultVersion, custom: false });
+  const customCard = (c: CustomVerse): Card => {
+    const book = findBook(c.book);
+    return {
+      id: c.id,
+      ref: book ? passageRef(book, c.chapter, c.from, c.to, lang) : c.id,
+      text: L(c.text, c.text, c.text),
+      thought: L("", "", ""),
+      emoji: "📖",
+      hue: (c.chapter * 37 + c.from * 11) % 360,
+      picture: c.picture,
+      version: L(c.label || tr(T.yourVerse), c.label || tr(T.yourVerse), c.label || tr(T.yourVerse)),
+      custom: true,
+    };
+  };
+  /** Every verse in the chosen deck, including hidden ones (the table lists them all). */
+  const deckAll = (): readonly Card[] => {
+    const all = [...VERSES.map(builtIn), ...custom.map(customCard)];
+    return favouriteDeck ? all.filter((card) => favourites?.has(card.id)) : all;
+  };
+  /** The verses that are tested: the deck without hidden verses. */
+  const cards = (): readonly Card[] => deckAll().filter((card) => !hidden.has(card.id));
+  const dueCards = (): Card[] => {
     const now = Date.now();
     const due = (verse: Verse): number => reviews[keyOf(verse)]?.due ?? 0;
     return cards().filter((verse) => due(verse) <= now).sort((a, b) => due(a) - due(b));
   };
-  let verse = VERSES.find((v) => v.id === param) ?? dueCards()[0];
+  let verse: Card | undefined = cards().find((v) => v.id === param) ?? dueCards()[0];
   let revealed = false;
   let editing = false;
   let message = "";
@@ -155,7 +223,7 @@ export const scriptureMemoryView: View = (root, param) => {
   const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
   const days = new Intl.NumberFormat(locale, { style: "unit", unit: "day", unitDisplay: "short" });
 
-  function choose(next: Verse | undefined, focus = false): void {
+  function choose(next: Card | undefined, focus = false): void {
     verse = next;
     revealed = false;
     editing = false;
@@ -182,11 +250,131 @@ export const scriptureMemoryView: View = (root, param) => {
     }
   }
 
+  // State of the "Add verses" panel; kept here so it survives the page being redrawn.
+  let addBook = "JHN";
+  let addChapter = 3;
+  let addFrom = 16;
+  let addTo = 16;
+  let addVersion: BibleVersionId = "bsb";
+  let addWording = "";
+  let addLabel = "BSB";
+  let addMessage = "";
+  let fillToken = 0;
+  const clamp = (n: number, low: number, high: number): number => Math.min(Math.max(n, low), Math.max(low, high));
+
+  function addPanel(): HTMLElement {
+    const options = (from: number, to: number, current: number): HTMLElement[] =>
+      Array.from({ length: Math.max(0, to - from + 1) }, (_, i) =>
+        h("option", { value: String(from + i), selected: from + i === current }, String(from + i)));
+    const book = h("select", { "aria-label": tr(T.book) },
+      ...BOOKS.map((b) => h("option", { value: b.code, selected: b.code === addBook }, bookName(b, lang))));
+    const chapter = h("select", { "aria-label": tr(T.chapter) });
+    const fromSelect = h("select", { "aria-label": tr(T.fromVerse) });
+    const toSelect = h("select", { "aria-label": tr(T.toVerse) });
+    const versionSelect = h("select", { "aria-label": tr(T.fillFrom) },
+      ...BIBLE_VERSIONS.map((v) => h("option", { value: v.id, selected: v.id === addVersion }, v.name)));
+    const wording = h("textarea", { rows: 3, maxlength: MAX_TEXT, "aria-label": tr(T.editWording) });
+    const label = h("input", { type: "text", maxlength: MAX_CUSTOM_LABEL, "aria-label": tr(T.editLabel) });
+    const status = h("p", { class: "note", role: "status" }, addMessage);
+    wording.value = addWording;
+    label.value = addLabel;
+
+    const syncLists = (): void => {
+      const chapters = findBook(addBook)?.verses ?? [];
+      addChapter = clamp(addChapter, 1, chapters.length);
+      const count = chapters[addChapter - 1] ?? 1;
+      addFrom = clamp(addFrom, 1, count);
+      const last = Math.min(count, addFrom + MAX_PASSAGE - 1);
+      addTo = clamp(addTo, addFrom, last);
+      chapter.replaceChildren(...options(1, chapters.length, addChapter));
+      fromSelect.replaceChildren(...options(1, count, addFrom));
+      toSelect.replaceChildren(...options(addFrom, last, addTo));
+    };
+    const fill = (): void => {
+      const token = ++fillToken;
+      addLabel = addVersion.toUpperCase();
+      label.value = addLabel;
+      addWording = "";
+      wording.value = "";
+      addMessage = tr(T.loading);
+      status.textContent = addMessage;
+      void passageText(addVersion, addBook, addChapter, addFrom, addTo).then((text) => {
+        if (token !== fillToken) return;
+        addWording = text ?? "";
+        addMessage = text === null ? tr(T.loadFailed) : "";
+        if (wording.isConnected) {
+          wording.value = addWording;
+          status.textContent = addMessage;
+        }
+      });
+    };
+    const changed = (): void => { syncLists(); fill(); };
+    book.addEventListener("change", () => { addBook = book.value; addChapter = 1; addFrom = 1; addTo = 1; changed(); });
+    chapter.addEventListener("change", () => { addChapter = Number(chapter.value); addFrom = 1; addTo = 1; changed(); });
+    fromSelect.addEventListener("change", () => { addFrom = Number(fromSelect.value); addTo = addFrom; changed(); });
+    toSelect.addEventListener("change", () => { addTo = Number(toSelect.value); changed(); });
+    versionSelect.addEventListener("change", () => {
+      const next = BIBLE_VERSIONS.find((v) => v.id === versionSelect.value);
+      if (next) addVersion = next.id;
+      fill();
+    });
+    wording.addEventListener("input", () => { addWording = wording.value; });
+    label.addEventListener("input", () => { addLabel = label.value; });
+    syncLists();
+    if (addWording === "" && addMessage === "") fill();
+
+    const save = h("button", { class: "btn primary", type: "button", onclick: () => {
+      const text = wording.value.trim();
+      const found = findBook(addBook);
+      const id = customId(addBook, addChapter, addFrom, addTo);
+      const problem = found === undefined || text === "" ? T.noWording
+        : custom.some((c) => c.id === id) ? T.already
+        : custom.length >= MAX_CUSTOM ? T.tooMany
+        : addTo - addFrom >= MAX_PASSAGE ? T.tooLong : null;
+      if (found === undefined || problem !== null) {
+        addMessage = tr(problem ?? T.noWording);
+        status.textContent = addMessage;
+        return;
+      }
+      const [book0, chapter0, from0, to0, label0] = [addBook, addChapter, addFrom, addTo, label.value.trim()];
+      void (async () => {
+        const english = addVersion === "bsb" ? text : (await passageText("bsb", book0, chapter0, from0, to0)) ?? text;
+        const picture = closestPicture(english, passageRef(found, chapter0, from0, to0, "en"));
+        const record: CustomVerse = {
+          id, book: book0, chapter: chapter0, from: from0, to: to0,
+          text: text.slice(0, MAX_TEXT), label: label0.slice(0, MAX_CUSTOM_LABEL), picture,
+        };
+        custom = [...custom, record];
+        saveStored(CUSTOM_KEY, custom);
+        verse ??= dueCards()[0];
+        addMessage = tr(T.added);
+        tableOpen = true;
+        draw();
+      })();
+    } }, tr(T.addSave));
+
+    return h("div", { class: "memory-editor memory-add" },
+      h("h3", {}, tr(T.addVerses)),
+      h("p", { class: "note" }, tr(T.addHint)),
+      h("div", { class: "row" },
+        h("label", {}, tr(T.book), book),
+        h("label", {}, tr(T.chapter), chapter),
+        h("label", {}, tr(T.fromVerse), fromSelect),
+        h("label", {}, tr(T.toVerse), toSelect)),
+      h("label", {}, tr(T.fillFrom), versionSelect),
+      h("label", {}, tr(T.editWording), wording),
+      h("label", {}, tr(T.editLabel), label),
+      h("div", { class: "row" }, save),
+      status,
+      h("p", { class: "note" }, tr(T.credits)),
+    );
+  }
+
   function deckTable(): HTMLElement {
     const table = h("table", { "aria-label": tr(T.editDeck) },
       h("thead", {}, h("tr", {}, ...[T.reference, T.editWording, T.editLabel, T.favouriteDeck, T.actions]
         .map((label) => h("th", { scope: "col" }, tr(label))))),
-      h("tbody", {}, ...cards().map((card) => {
+      h("tbody", {}, ...deckAll().map((card) => {
         const key = keyOf(card);
         const current = edits[key];
         const draft = drafts.get(key);
@@ -208,14 +396,27 @@ export const scriptureMemoryView: View = (root, param) => {
           saveWording(card, "", "");
           updateRow(tr(T.restored), "reset");
         } }, tr(T.restore));
-        return h("tr", {},
-          h("th", { scope: "row" }, card.ref),
+        const isHidden = hidden.has(card.id);
+        const toggleHidden = h("button", { type: "button", class: "btn", "data-deck-action": `hide-${card.id}`, onclick: () => {
+          const next = new Set(hidden);
+          if (isHidden) next.delete(card.id);
+          else next.add(card.id);
+          hidden = next;
+          saveStored(HIDDEN_KEY, [...hidden]);
+          if (verse?.id === card.id && !isHidden) {
+            verse = dueCards()[0] ?? cards()[0];
+            revealed = false;
+          }
+          updateRow(isHidden ? tr(T.shown) : tr(T.hidden), "hide");
+        } }, isHidden ? tr(T.unhide) : tr(T.hide));
+        return h("tr", { class: isHidden ? "memory-hidden" : "" },
+          h("th", { scope: "row" }, card.ref, isHidden ? h("small", { class: "note" }, ` ${tr(T.hiddenNote)}`) : null),
           h("td", {}, wording),
           h("td", {}, label),
           h("td", {}, h("input", {
             type: "checkbox",
             checked: favourites?.has(card.id) ?? false,
-            disabled: favourites === null,
+            disabled: favourites === null || card.custom,
             "aria-label": `${tr(T.favouriteDeck)} · ${card.ref}`,
             onchange: () => favourites?.toggle(card.id),
           })),
@@ -224,26 +425,26 @@ export const scriptureMemoryView: View = (root, param) => {
               saveWording(card, wording.value, label.value);
               updateRow(tr(T.saved), "save");
             } }, tr(T.save)),
-            reset, status),
+            reset, toggleHidden, status),
         );
       })),
     );
     const details = h("details", { class: "card editable-table memory-deck", open: tableOpen },
-      h("summary", {}, tr(T.editDeck)), h("div", { class: "editable-table-scroll" }, table));
+      h("summary", {}, tr(T.editDeck)), addPanel(), h("div", { class: "editable-table-scroll" }, table));
     details.addEventListener("toggle", () => { if (details.isConnected) tableOpen = details.open; });
     return details;
   }
 
   function draw(focus?: "prompt" | "answer" | "edit"): void {
     const due = dueCards();
-    if (favouriteDeck && verse && !favourites?.has(verse.id)) {
+    if (verse && (hidden.has(verse.id) || (favouriteDeck && !favourites?.has(verse.id)))) {
       verse = due[0] ?? cards()[0];
       revealed = false;
     }
     const picker = h("select", {
       "aria-label": tr(T.choose),
       onchange: () => {
-        choose(VERSES.find((v) => v.id === picker.value));
+        choose(cards().find((v) => v.id === picker.value));
         root.querySelector("select")?.focus();
       },
     },
@@ -289,7 +490,7 @@ export const scriptureMemoryView: View = (root, param) => {
     const key = keyOf(current);
     const edit = edits[key];
     const text = edit?.text || tr(current.text);
-    const version = edit?.label || (edit?.text ? tr(T.yourVersion) : tr(T.defaultVersion));
+    const version = edit?.label || (edit?.text ? tr(T.yourVersion) : tr(current.version));
     const review = reviews[key];
     const heading = h("h3", { tabindex: -1 }, current.ref);
     const answer = h("blockquote", { lang: locale, tabindex: -1 }, text);
@@ -310,7 +511,7 @@ export const scriptureMemoryView: View = (root, param) => {
       }, tr(T[rating]), h("small", {}, delay));
     });
     section.append(h("div", { class: "daily" },
-      h("figure", { class: "stage" }, pic(current.id, current.ref, current)),
+      h("figure", { class: "stage" }, pic(current.picture, current.ref, current)),
       h("div", { class: "card verse-card" },
         heading,
         revealed ? answer : null,
