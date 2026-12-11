@@ -1,5 +1,5 @@
 import { L, h, getLang, tr } from "./core";
-import type { Text } from "./core";
+import type { Lang, Text } from "./core";
 import { chapterVerses, findBook, versionForLang } from "./bible";
 import type { Book } from "./bible";
 import { placeOfVerse } from "./data/verses";
@@ -14,11 +14,6 @@ const T = {
   ),
   explained: L("Verse Explained", "经文解说", "পদের ব্যাখ্যা"),
   applied: L("Verse Applied", "经文应用", "পদের প্রয়োগ"),
-  englishOnly: L(
-    "",
-    "此解说和应用目前只有英文。",
-    "এই ব্যাখ্যা ও প্রয়োগ আপাতত শুধু ইংরেজিতে পাওয়া যায়।",
-  ),
   windowFailed: L(
     "The Bible text could not be loaded.",
     "无法加载经文。",
@@ -47,18 +42,32 @@ export function passageOfCustom(c: { readonly book: string; readonly chapter: nu
   return book === undefined ? null : { book, chapter: c.chapter, from: c.from, to: c.to };
 }
 
-let loaded: Readonly<Record<string, VerseNote>> | null = null;
-let loading: Promise<Readonly<Record<string, VerseNote>> | null> | undefined;
+type Notes = Readonly<Record<string, VerseNote>>;
 
-/** The Verse Explained and Verse Applied text, fetched once, the first time it is needed. */
-function loadNotes(): Promise<Readonly<Record<string, VerseNote>> | null> {
-  loading ??= import("./data/verse-notes")
-    .then((module) => (loaded = module.VERSE_NOTES))
-    .catch(() => {
-      loading = undefined;
-      return null;
-    });
-  return loading;
+const loaded: Partial<Record<Lang, Notes>> = {};
+const loading: Partial<Record<Lang, Promise<Notes | null>>> = {};
+
+/** Each language's text is its own file, fetched once, the first time that language needs it. */
+function importNotes(lang: Lang): Promise<{ readonly VERSE_NOTES: Notes }> {
+  switch (lang) {
+    case "zh": return import("./data/verse-notes-zh");
+    case "bn": return import("./data/verse-notes-bn");
+    default: return import("./data/verse-notes");
+  }
+}
+
+function loadNotes(lang: Lang): Promise<Notes | null> {
+  let found = loading[lang];
+  if (found === undefined) {
+    found = importNotes(lang)
+      .then((module) => (loaded[lang] = module.VERSE_NOTES))
+      .catch(() => {
+        delete loading[lang];
+        return null;
+      });
+    loading[lang] = found;
+  }
+  return found;
 }
 
 /**
@@ -98,20 +107,20 @@ export function scriptureWindow(passage: Passage): HTMLElement {
  * written text, so nothing is shown for them. `level` is the heading size to use on the page.
  */
 export function noteSections(verseId: string, level: "h3" | "h4"): HTMLElement {
+  const lang = getLang();
   const wrap = h("div", { class: level === "h3" ? "verse-notes boxed" : "verse-notes" });
-  const fill = (notes: Readonly<Record<string, VerseNote>> | null): void => {
+  const fill = (notes: Notes | null): void => {
     const note = notes?.[verseId];
     if (note === undefined) return;
-    const kids: (Node | string)[] = [];
-    if (tr(T.englishOnly) !== "") kids.push(h("p", { class: "note" }, tr(T.englishOnly)));
-    kids.push(
-      h("section", { class: "verse-note" }, h(level, {}, tr(T.explained)), h("p", { lang: "en" }, note.explained)),
-      h("section", { class: "verse-note" }, h(level, {}, tr(T.applied)), h("p", { lang: "en" }, note.applied)),
+    const language = lang === "zh" ? "zh-Hans" : lang;
+    wrap.replaceChildren(
+      h("section", { class: "verse-note" }, h(level, {}, tr(T.explained)), h("p", { lang: language }, note.explained)),
+      h("section", { class: "verse-note" }, h(level, {}, tr(T.applied)), h("p", { lang: language }, note.applied)),
     );
-    wrap.replaceChildren(...kids);
   };
-  if (loaded !== null) fill(loaded);
-  else void loadNotes().then(fill);
+  const ready = loaded[lang];
+  if (ready !== undefined) fill(ready);
+  else void loadNotes(lang).then(fill);
   return wrap;
 }
 
