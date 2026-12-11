@@ -8,6 +8,8 @@ import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, setVerseHidden, s
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
 import type { BibleVersionId } from "../bible";
 import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
+import { DAY, MINUTE, RATINGS, restartOlder, schedule, validReview } from "../schedule";
+import type { Review } from "../schedule";
 import { closestPicture } from "../data/closest-picture";
 import {
   CUSTOM_KEY, DEFAULT_LABELS, HIDDEN_KEY, MAX_CUSTOM, MAX_CUSTOM_LABEL, MAX_CUSTOM_TEXT, MAX_PASSAGE,
@@ -134,48 +136,23 @@ function parseEdits(raw: unknown, ids: ReadonlySet<string>): Edits | null {
 
 
 const REVIEW_KEY = REVIEWS_KEY;
-const MINUTE = 60_000;
-const DAY = 1440 * MINUTE;
-const MAX_INTERVAL = 365 * DAY;
-const RATINGS = ["again", "hard", "good", "easy"] as const;
-type Rating = typeof RATINGS[number];
-interface Review {
-  readonly due: number;
-  readonly interval: number;
-}
 type Reviews = Record<string, Review>;
 
 function parseReviews(raw: unknown, ids: ReadonlySet<string>): Reviews | null {
   if (!isRecord(raw)) return null;
   const reviews: Reviews = {};
+  const now = Date.now();
   for (const id of ids) {
     for (const lang of LANGS) {
       const key = editKey(id, lang.id);
       const value = raw[key];
       if (!isRecord(value)) continue;
-      const { due, interval } = value;
-      if (typeof due === "number" && Number.isFinite(due) && due >= 0 &&
-          due <= 8.64e15 && typeof interval === "number" &&
-          Number.isFinite(interval) && interval >= MINUTE && interval <= MAX_INTERVAL) {
-        reviews[key] = { due, interval };
-      }
+      const review = validReview(value);
+      if (review) reviews[key] = restartOlder(review, now);
     }
   }
   return reviews;
 }
-
-function nextInterval(rating: Rating, previous: number): number {
-  if (rating === "again") return 10 * MINUTE;
-  const days = previous / DAY;
-  const { minimum, factor } = {
-    hard: { minimum: 1, factor: 1.2 },
-    good: { minimum: 3, factor: 2 },
-    easy: { minimum: 7, factor: 3 },
-  }[rating];
-  return Math.min(MAX_INTERVAL, Math.max(minimum, Math.ceil(days * factor)) * DAY);
-}
-
-
 
 export const scriptureMemoryView: View = (root, param) => {
   const lang = getLang();
@@ -497,12 +474,12 @@ export const scriptureMemoryView: View = (root, param) => {
       onclick: () => { revealed = true; tableOpen = false; draw("answer"); },
     }, tr(T.show));
     const ratingButtons = RATINGS.map((rating) => {
-      const interval = nextInterval(rating, review?.interval ?? 0);
-      const delay = interval < DAY ? minutes.format(interval / MINUTE) : days.format(interval / DAY);
+      const { interval } = schedule(rating, review, Date.now());
+      const delay = interval < DAY ? minutes.format(Math.round(interval / MINUTE)) : days.format(Math.round(interval / DAY));
       return h("button", {
         class: rating === "good" ? "btn primary" : "btn", type: "button",
         onclick: () => {
-          reviews = { ...reviews, [key]: { due: Date.now() + interval, interval } };
+          reviews = { ...reviews, [key]: schedule(rating, review, Date.now()) };
           saveStored(REVIEW_KEY, reviews);
           noteChange();
           choose(dueCards()[0], true);
