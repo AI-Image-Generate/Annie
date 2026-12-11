@@ -3,6 +3,8 @@ import { loadStored, saveStored } from "./core";
 import { CUSTOM_KEY, HIDDEN_KEY, parseHidden } from "./data/custom-verses";
 import { hiddenByDefault } from "./data/verses";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./supabase-config";
+import { mergeBoth, mergeReviews, sameData } from "./sync-merge";
+import type { Parts } from "./sync-merge";
 
 /** Browser storage keys for everything Scripture Memory remembers. */
 export const EDITS_KEY = "annie.scripture-memory.v1";
@@ -30,13 +32,17 @@ interface Remote extends Omit<Snapshot, "jar"> {
 
 interface Meta {
   readonly email: string;
+  /** When this browser's copy last changed. */
   readonly savedAt: number;
+  /** The account's save time when this browser last agreed with it; changes after this are unsynced. */
+  readonly base?: number;
 }
 
 function parseMeta(raw: unknown): Meta | null {
   if (!isRecord(raw)) return null;
-  const { email, savedAt } = raw;
-  return typeof email === "string" && typeof savedAt === "number" && Number.isFinite(savedAt) ? { email, savedAt } : null;
+  const { email, savedAt, base } = raw;
+  if (typeof email !== "string" || typeof savedAt !== "number" || !Number.isFinite(savedAt)) return null;
+  return typeof base === "number" && Number.isFinite(base) ? { email, savedAt, base } : { email, savedAt };
 }
 
 function parseSnapshot(raw: unknown): Remote | null {
@@ -80,7 +86,9 @@ let running: Promise<boolean> | undefined;
 export function noteChange(): void {
   const email = signedInEmail();
   if (email === null) return;
-  saveStored(META_KEY, { email, savedAt: Date.now() });
+  const meta = loadMeta();
+  const base = meta?.email === email ? meta.base : undefined;
+  saveStored(META_KEY, base === undefined ? { email, savedAt: Date.now() } : { email, savedAt: Date.now(), base });
   window.clearTimeout(timer);
   timer = window.setTimeout(() => { void syncMemory(); }, PUSH_DELAY);
 }
@@ -116,8 +124,9 @@ export function onMemoryReplaced(listener: () => void): () => void {
 }
 
 /**
- * Bring this browser and the account up to date: the newer copy wins.
- * Resolves true when the account's copy replaced this browser's.
+ * Bring this browser and the account up to date. Each verse's review keeps whichever copy was
+ * reviewed last, and when both sides changed the rest is combined instead of one overwriting the other.
+ * Resolves true when this browser's copy changed because of the account.
  */
 export function syncMemory(): Promise<boolean> {
   running ??= run().catch(() => false).finally(() => { running = undefined; });
@@ -147,23 +156,51 @@ async function run(): Promise<boolean> {
   }
   const local = readLocal();
   const localTime = meta?.savedAt ?? (isEmpty(local) ? 0 : 1);
+  const base = meta?.base ?? 0;
 
-  if (remote !== null && remoteTime > localTime) {
-    writeLocal(remote);
+  if (remote === null) {
+    if (!isEmpty(local)) await pushNow(endpoint, headers, email, local, meta?.savedAt ?? Date.now());
+    return false;
+  }
+
+  // What changed since this browser last agreed with the account?
+  const localChanged = localTime > base && !isEmpty(local);
+  const remoteNewer = remoteTime > base || isEmpty(local);
+  if (!localChanged && !remoteNewer) return false;
+
+  const localParts: Parts = { edits: local.edits, reviews: local.reviews, custom: local.custom, hidden: local.hidden };
+  const remoteParts: Parts = { edits: remote.edits, reviews: remote.reviews, custom: remote.custom, hidden: remote.hidden };
+  let parts: Parts;
+  let jar: unknown[];
+  if (!localChanged) {
+    // Only the account changed: take its copy, but never lose a review made later here.
+    parts = { ...remoteParts, reviews: mergeReviews(remote.reviews, local.reviews) };
+    jar = remote.jar ?? local.jar;
+  } else if (!remoteNewer) {
+    // Only this browser changed: keep it, and keep any later review the account has.
+    parts = { ...localParts, reviews: mergeReviews(local.reviews, remote.reviews) };
+    jar = local.jar;
+  } else {
+    // Both changed (for example two devices): combine them per verse instead of letting one overwrite the other.
+    const localIsNewer = localTime >= remoteTime;
+    parts = localIsNewer ? mergeBoth(localParts, remoteParts) : mergeBoth(remoteParts, localParts);
+    jar = localIsNewer ? local.jar : (remote.jar ?? local.jar);
+  }
+  const merged: Snapshot = { ...parts, jar };
+
+  const changedHere = !sameData(merged, local);
+  const changedThere = !sameData(merged, { ...remote, jar: remote.jar ?? [] });
+  if (changedHere) {
+    writeLocal(merged);
     listeners.forEach((listener) => listener());
-    if (remote.jar !== undefined || local.jar.length === 0) {
-      saveStored(META_KEY, { email, savedAt: remoteTime });
-      return true;
-    }
-    // The account copy predates the jar: keep this browser's jar notes and send them up.
-    saveStored(META_KEY, { email, savedAt: Date.now() });
-    await pushNow(endpoint, headers, email, readLocal(), Date.now());
-    return true;
   }
-  if (localTime > remoteTime && !(isEmpty(local) && remote === null)) {
-    await pushNow(endpoint, headers, email, local, meta?.savedAt ?? Date.now());
+  if (changedThere) {
+    const savedAt = Math.max(Date.now(), remoteTime + 1);
+    await pushNow(endpoint, headers, email, merged, savedAt);
+  } else {
+    saveStored(META_KEY, { email, savedAt: remoteTime, base: remoteTime });
   }
-  return false;
+  return changedHere;
 }
 
 async function pushNow(endpoint: string, headers: Record<string, string>, email: string, local: Snapshot, savedAt: number): Promise<void> {
@@ -173,5 +210,5 @@ async function pushNow(endpoint: string, headers: Record<string, string>, email:
     headers: { ...headers, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ data: local, saved_at: savedAt }),
   });
-  if (sent.ok) saveStored(META_KEY, { email, savedAt });
+  if (sent.ok) saveStored(META_KEY, { email, savedAt, base: savedAt });
 }
