@@ -133,6 +133,14 @@ const illustrated: readonly Verse[] = EXTRA_VERSE_ROWS.map(([id, code, chapter, 
   hue: (chapter * 37 + first * 11) % 360,
 }));
 
+/** Where a built-in verse is found (book code, chapter, first and last verse), whatever language the page is in. */
+export function placeOfVerse(id: string): readonly [string, number, number, number] | undefined {
+  const place = PLACES[id];
+  if (place !== undefined) return place;
+  const row = EXTRA_VERSE_ROWS.find((r) => r[0] === id);
+  return row === undefined ? undefined : [row[1], row[2], row[3], row[4]];
+}
+
 const illustratedIds = new Set<string>(illustrated.map(({ id }) => id));
 export const hiddenByDefault = (id: string): boolean => illustratedIds.has(id);
 export const VERSES: readonly Verse[] = [...originals, ...illustrated];

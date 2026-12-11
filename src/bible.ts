@@ -66,6 +66,12 @@ function loadBook(version: BibleVersionId, code: string): Promise<Chapters | nul
   return found;
 }
 
+/** Every verse of one chapter (index 0 is verse 1; a verse missing from this translation is ""), or null if it could not be loaded. */
+export async function chapterVerses(version: BibleVersionId, code: string, chapter: number): Promise<readonly string[] | null> {
+  const chapters = await loadBook(version, code);
+  return chapters?.[chapter - 1] ?? null;
+}
+
 /** The wording of verses `from`..`to` of a chapter, or null if the text could not be loaded. */
 export async function passageText(
   version: BibleVersionId,

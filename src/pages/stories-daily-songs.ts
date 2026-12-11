@@ -13,6 +13,7 @@ import { SEQUENCES, slideImage } from "../data/songs";
 import type { Sequence } from "../data/songs";
 import { accountFavourites } from "../favourites";
 import type { View } from "../view";
+import { noteSections } from "../verse-notes";
 
 // ---------- Choose-your-path stories ----------
 
@@ -183,6 +184,7 @@ export const dailyView: View = (root) => {
           favourites?.offline === true && h("p", { class: "note", role: "status" }, u("favourites_waiting")),
         ),
       ),
+      noteSections(shown.id, "h3"),
       h("section", { "aria-labelledby": "saved-verses" },
         h("h3", { id: "saved-verses" }, u("saved_verses")),
         saved.length === 0

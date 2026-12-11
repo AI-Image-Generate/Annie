@@ -268,3 +268,20 @@ body:has(.auth-page) #app { max-width: none; padding: 0; }
 .swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
 .swatch.on { border-color: var(--ink); }
 .story-cover { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 15%; border-radius: 12px; margin-bottom: 8px; }
+
+/* Expand on Verse (Scripture Memory) and Verse Explained / Verse Applied (also on Daily Verse) */
+.expand-verse { margin-top: 16px; }
+.expand-body { margin-top: 12px; }
+.verse-window {
+  position: relative; box-sizing: border-box; max-height: 9.5rem; overflow-y: auto; padding: 8px 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--foam); line-height: 1.55;
+}
+.verse-window:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+.verse-line { margin: 0 0 8px; padding: 2px 6px; border-radius: 8px; border-inline-start: 3px solid transparent; }
+.verse-line.tested { background: var(--sand); border-inline-start-color: var(--coral); font-weight: 600; }
+.verse-number { margin-inline-end: 4px; color: var(--coral); font-size: 0.7em; font-weight: 700; }
+.verse-notes { margin-top: 12px; }
+.verse-note { margin-top: 14px; }
+.verse-note h3, .verse-note h4 { margin: 0 0 6px; color: var(--ink); }
+.verse-note p { margin: 0; line-height: 1.65; max-width: 70ch; }
+.verse-notes.boxed:not(:empty) { margin: 18px 0; padding: 4px 18px 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }

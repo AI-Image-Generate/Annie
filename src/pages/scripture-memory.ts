@@ -9,6 +9,7 @@ import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, ver
 import type { BibleVersionId } from "../bible";
 import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
 import { DAY, MINUTE, RATINGS, restartOlder, schedule, validReview } from "../schedule";
+import { expandOnVerse, passageOfCustom, passageOfVerse } from "../verse-notes";
 import type { Review } from "../schedule";
 import { closestPicture } from "../data/closest-picture";
 import {
@@ -208,6 +209,8 @@ export const scriptureMemoryView: View = (root, param) => {
   let notice = "";
   /** True when Add 10 new verses found nothing left, so the Add verses panel repeats the notice. */
   let noneLeft = false;
+  /** Whether Expand on Verse is open for the verse on screen; it closes whenever another verse is chosen. */
+  let expandOpen = false;
   const drafts = new Map<string, Edit>();
   const tableNotices = new Map<string, string>();
   const locale = lang === "zh" ? "zh-Hans" : lang;
@@ -223,6 +226,7 @@ export const scriptureMemoryView: View = (root, param) => {
     message = "";
     notice = "";
     noneLeft = false;
+    expandOpen = false;
     draw(focus ? "prompt" : undefined);
   }
 
@@ -247,6 +251,7 @@ export const scriptureMemoryView: View = (root, param) => {
     editing = false;
     tableOpen = false;
     message = "";
+    expandOpen = false;
     draw("prompt");
   }
 
@@ -479,6 +484,14 @@ export const scriptureMemoryView: View = (root, param) => {
     ...cards().map((v) => h("option", { value: v.id, selected: v.id === verse?.id }, v.ref)));
 
     const section = h("section", { class: "memory-review" });
+    const expand = verse !== undefined && revealed
+      ? expandOnVerse(
+        verse.custom ? passageOfCustom(custom.find((c) => c.id === verse?.id) ?? { book: "", chapter: 0, from: 0, to: 0 }) : passageOfVerse(verse.id),
+        verse.id,
+        expandOpen,
+        () => { expandOpen = !expandOpen; draw(); },
+      )
+      : null;
     root.replaceChildren(
       h("h2", {}, tr(T.title)),
       h("p", { class: "lead" }, tr(T.intro)),
@@ -494,6 +507,7 @@ export const scriptureMemoryView: View = (root, param) => {
       ),
       ...(notice ? [h("p", { class: "note", role: "status" }, notice)] : []),
       section,
+      ...(expand === null ? [] : [expand]),
       deckTable(),
       h("p", { class: "note" }, tr(T.privacy)),
     );
