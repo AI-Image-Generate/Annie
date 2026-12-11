@@ -167,6 +167,11 @@ export const ui = {
   auth_show: L("Show", "显示", "দেখান"),
   auth_hide: L("Hide", "隐藏", "লুকান"),
   version: L("Version", "版本", "সংস্করণ"),
+  copyright: L(
+    `© 2026 ${SITE_NAME}. All rights reserved.`,
+    `© 2026 ${SITE_NAME}。版权所有。`,
+    `© 2026 ${SITE_NAME}। সর্বস্বত্ব সংরক্ষিত।`,
+  ),
 } as const satisfies Record<string, Text>;
 
 export type UiKey = keyof typeof ui;

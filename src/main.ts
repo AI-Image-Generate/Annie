@@ -170,7 +170,12 @@ function render(): void {
 
   const nav = mainNavigation(path);
 
-  const footer = h("footer", { class: "foot" }, `${u("siteName")} · ${u("version")} ${VERSION} ♥`);
+  const footer = h(
+    "footer",
+    { class: "foot" },
+    h("p", {}, u("copyright")),
+    h("p", {}, `${u("siteName")} · ${u("version")} ${VERSION} ♥`),
+  );
 
   const banner = USE_STAND_INS ? h("p", { class: "preview-banner", role: "note" }, u("preview_note")) : null;
   app.replaceChildren(header, nav, ...(banner === null ? [] : [banner]), main, footer);

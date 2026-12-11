@@ -201,6 +201,7 @@ select, input[type="text"], input[type="email"], input[type="password"] { width:
 .fact { padding: 6px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); }
 
 .foot { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 28px 0 0; }
+.foot p { margin: 4px 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 .acct-link { margin-left: auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font-size: 0.95rem; white-space: nowrap; }
 .acct-link:hover { box-shadow: var(--shadow); }
