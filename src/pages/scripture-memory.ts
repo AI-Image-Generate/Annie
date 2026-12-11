@@ -27,6 +27,7 @@ interface Card extends Verse {
   readonly custom: boolean;
 }
 const MAX_LABEL = 40;
+const NEW_BATCH = 10;
 const T = {
   title: L("Scripture memory", "背经文", "বাইবেলের পদ মুখস্থ"),
 
@@ -68,6 +69,18 @@ const T = {
   illustratedVersion: L("Berean Standard Bible (BSB)", "和合本 (CUV)", "Open Bengali Contemporary Version (OBCV)"),
   yourVersion: L("Your wording", "您的经文用字", "আপনার শব্দ"),
   privacy: L("Custom wording, added and hidden verses and review schedules are saved in your account and sync across your devices.", "自定义经文、添加和隐藏的经文以及复习计划保存在您的账户中，并在您的各设备间同步。", "নিজের লেখা, যোগ করা ও লুকানো পদ এবং পর্যালোচনার সময়সূচি আপনার অ্যাকাউন্টে সংরক্ষিত থাকে এবং সব ডিভাইসে সিঙ্ক হয়।"),
+  addTen: L("Add 10 new verses", "添加10节新经文", "১০টি নতুন পদ যোগ করুন"),
+  addedNew: L("New verses added: {n}.", "已添加新经文：{n} 节。", "নতুন পদ যোগ করা হয়েছে: {n}টি।"),
+  addedLast: L(
+    "Added the last {n} hidden verses. There are no more hidden verses.",
+    "已添加最后 {n} 节隐藏经文。没有更多隐藏经文了。",
+    "শেষ {n}টি লুকানো পদ যোগ করা হয়েছে। আর কোনো লুকানো পদ নেই।",
+  ),
+  noneHidden: L(
+    "There are no more hidden verses. You can type in a new verse below, under Edit deck, Add verses.",
+    "没有更多隐藏经文了。您可以在下方“编辑卡组”的“添加经文”中输入新经文。",
+    "আর কোনো লুকানো পদ নেই। নিচে \"কার্ডের সেট সম্পাদনা করুন\"-এর \"পদ যোগ করুন\" অংশে নতুন পদ লিখতে পারেন।",
+  ),
   addVerses: L("Add verses", "添加经文", "পদ যোগ করুন"),
   book: L("Bible book", "圣经书卷", "বাইবেলের পুস্তক"),
   chapter: L("Chapter", "章", "অধ্যায়"),
@@ -191,6 +204,10 @@ export const scriptureMemoryView: View = (root, param) => {
   let revealed = false;
   let editing = false;
   let message = "";
+  /** Result of Add 10 new verses, kept until the next verse is chosen. */
+  let notice = "";
+  /** True when Add 10 new verses found nothing left, so the Add verses panel repeats the notice. */
+  let noneLeft = false;
   const drafts = new Map<string, Edit>();
   const tableNotices = new Map<string, string>();
   const locale = lang === "zh" ? "zh-Hans" : lang;
@@ -204,7 +221,33 @@ export const scriptureMemoryView: View = (root, param) => {
     editing = false;
     tableOpen = false;
     message = "";
+    notice = "";
+    noneLeft = false;
     draw(focus ? "prompt" : undefined);
+  }
+
+  /** Unhide the next hidden verses (up to ten, in deck order) and start on them. */
+  function addNewVerses(): void {
+    const batch = deckAll().filter((card) => isHidden(card.id)).slice(0, NEW_BATCH);
+    if (batch.length === 0) {
+      notice = tr(T.noneHidden);
+      noneLeft = true;
+      tableOpen = true;
+      draw();
+      const panel = root.querySelector<HTMLElement>(".memory-add");
+      panel?.scrollIntoView({ block: "start" });
+      panel?.querySelector<HTMLElement>("select")?.focus({ preventScroll: true });
+      return;
+    }
+    for (const card of batch) hidden = setVerseHidden(card.id, false);
+    notice = tr(batch.length < NEW_BATCH ? T.addedLast : T.addedNew).replace("{n}", String(batch.length));
+    noneLeft = false;
+    verse = dueCards()[0] ?? cards()[0];
+    revealed = false;
+    editing = false;
+    tableOpen = false;
+    message = "";
+    draw("prompt");
   }
 
   function saveWording(card: Verse, wording: string, label: string): void {
@@ -339,6 +382,7 @@ export const scriptureMemoryView: View = (root, param) => {
 
     return h("div", { class: "memory-editor memory-add" },
       h("h3", {}, tr(T.addVerses)),
+      noneLeft ? h("p", { class: "note" }, notice) : null,
       h("p", { class: "note" }, tr(T.addHint)),
       h("div", { class: "row" },
         h("label", {}, tr(T.book), book),
@@ -444,7 +488,11 @@ export const scriptureMemoryView: View = (root, param) => {
         due.length > 0 && verse?.id !== due[0]?.id
           ? h("button", { class: "btn", type: "button", onclick: () => choose(dueCards()[0], true) }, tr(T.review))
           : null,
+        verse === undefined
+          ? h("button", { class: "btn primary", type: "button", onclick: addNewVerses }, tr(T.addTen))
+          : null,
       ),
+      ...(notice ? [h("p", { class: "note", role: "status" }, notice)] : []),
       section,
       deckTable(),
       h("p", { class: "note" }, tr(T.privacy)),
