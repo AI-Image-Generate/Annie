@@ -1,6 +1,6 @@
 import { L, LANGS, getLang, h, pic, loadStored, saveStored, tr } from "../core";
 import type { Lang, Text } from "../core";
-import { VERSES, hiddenByDefault } from "../data/verses";
+import { VERSES, hiddenByDefault, placeOfVerse } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
@@ -103,6 +103,8 @@ const T = {
   noWording: L("Please fill in the verse wording.", "请填写经文用字。", "অনুগ্রহ করে পদের শব্দ লিখুন।"),
   hide: L("Hide", "隐藏", "লুকান"),
   unhide: L("Unhide", "取消隐藏", "দেখান"),
+  shownList: L("Unhidden verses", "未隐藏的经文", "দেখানো পদ"),
+  hiddenList: L("Hidden verses", "已隐藏的经文", "লুকানো পদ"),
   hiddenNote: L("Hidden: not tested", "已隐藏:不会测试", "লুকানো: পরীক্ষায় আসবে না"),
   hidden: L("Hidden from the deck.", "已从卡组隐藏。", "সেট থেকে লুকানো হয়েছে।"),
   shown: L("Back in the deck.", "已放回卡组。", "সেটে ফিরিয়ে আনা হয়েছে।"),
@@ -403,11 +405,20 @@ export const scriptureMemoryView: View = (root, param) => {
     );
   }
 
+  /** Position of a verse in the Bible: book, then chapter, then first verse. */
+  const bibleOrder = (id: string): number => {
+    const own = custom.find((c) => c.id === id);
+    const place = own ? [own.book, own.chapter, own.from] as const : placeOfVerse(id);
+    if (place === undefined) return Number.MAX_SAFE_INTEGER;
+    const [code, chapter, from] = place;
+    return BOOKS.findIndex((book) => book.code === code) * 1_000_000 + chapter * 1_000 + from;
+  };
+
   function deckTable(): HTMLElement {
-    const table = h("table", { "aria-label": tr(T.editDeck) },
+    const tableOf = (list: readonly Card[], title: string): HTMLElement => h("table", { "aria-label": title },
       h("thead", {}, h("tr", {}, ...[T.reference, T.editWording, T.editLabel, T.favouriteDeck, T.actions]
         .map((label) => h("th", { scope: "col" }, tr(label))))),
-      h("tbody", {}, ...deckAll().map((card) => {
+      h("tbody", {}, ...list.map((card) => {
         const key = keyOf(card);
         const current = edits[key];
         const draft = drafts.get(key);
@@ -461,8 +472,15 @@ export const scriptureMemoryView: View = (root, param) => {
         );
       })),
     );
+    const ordered = [...deckAll()].sort((a, b) => bibleOrder(a.id) - bibleOrder(b.id));
+    const section = (title: string, list: readonly Card[]): readonly HTMLElement[] => [
+      h("h3", {}, `${title} (${list.length})`),
+      h("div", { class: "editable-table-scroll" }, tableOf(list, title)),
+    ];
     const details = h("details", { class: "card editable-table memory-deck", open: tableOpen },
-      h("summary", {}, tr(T.editDeck)), addPanel(), h("div", { class: "editable-table-scroll" }, table));
+      h("summary", {}, tr(T.editDeck)), addPanel(),
+      ...section(tr(T.shownList), ordered.filter((card) => !isHidden(card.id))),
+      ...section(tr(T.hiddenList), ordered.filter((card) => isHidden(card.id))));
     details.addEventListener("toggle", () => { if (details.isConnected) tableOpen = details.open; });
     return details;
   }
