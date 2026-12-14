@@ -18,32 +18,32 @@ const THEMES: readonly SceneTheme[] = [
   {
     id: "garden", emoji: "🌸", hue: 120, name: L("Gardens & flowers", "花园和鲜花", "বাগান ও ফুল"),
     phrase: L("Annie is among the flowers and trees.", "安妮在花草树木之间。", "অ্যানি ফুল আর গাছের মাঝে।"),
-    ids: ["rom12-2", "ps37-4", "prov22-6", "eph4-32", "1cor13-4", "1cor13-13", "gal5-22", "gal6-9", "phil4-8", "phil1-6", "rom15-13", "ps1-3", "prov4-23", "prov11-25", "isa43-19", "matt6-26", "matt7-7", "john15-5", "2cor5-17", "2cor12-9", "heb4-16", "ps107-1", "ps91-1", "eccl3-1", "ps16-11", "ps100-1", "ps150-6", "ps9-1", "col3-15", "rev21-4", "ps145-18", "matt5-8", "1john3-18", "1sam16-7", "1chr16-34", "ps40-1", "ps146-2", "isa55-6", "isa58-11", "ps92-1", "eccl3-11", "gen1-31", "ps65-11", "sng2-12", "matt6-28"],
+    ids: ["rom12-2", "ps37-4", "prov22-6", "eph4-32", "1cor13-4", "1cor13-13", "gal5-22", "gal6-9", "phil4-8", "phil1-6", "rom15-13", "ps1-3", "prov4-23", "prov11-25", "isa43-19", "matt6-26", "matt7-7", "john15-5", "2cor5-17", "2cor12-9", "heb4-16", "ps107-1", "ps91-1", "eccl3-1", "ps16-11", "ps100-1", "ps150-6", "ps9-1", "col3-15", "rev21-4", "ps145-18", "matt5-8", "1john3-18", "1sam16-7", "1chr16-34", "ps40-1", "ps146-2", "isa55-6", "isa58-11", "ps92-1", "eccl3-11", "gen1-31", "ps65-11", "sng2-12", "matt6-28", "ps33-5", "ps36-9", "ps89-1", "ps112-4"],
   },
   {
     id: "hills", emoji: "⛰️", hue: 150, name: L("Hills & paths", "山丘和小路", "পাহাড় ও পথ"),
     phrase: L("Annie is out on a hill or path.", "安妮在山丘或小路上。", "অ্যানি পাহাড় বা পথে।"),
-    ids: ["phil4-13", "jer29-11", "prov3-6", "isa40-31", "matt6-33", "ps121-1", "ps32-8", "ps55-22", "prov18-10", "matt19-26", "john14-27", "1tim4-12", "ps143-8", "jas4-8", "john3-16", "isa41-10", "1cor10-13", "ps119-105", "john8-12", "prov31-25", "zeph3-17", "john14-6", "heb12-1", "eccl4-9", "isa12-2", "isa54-10", "gen28-15", "deut31-8", "2sam22-31", "ps16-8", "ps25-4", "ps63-1", "isa30-21", "acts1-8"],
+    ids: ["phil4-13", "jer29-11", "prov3-6", "isa40-31", "matt6-33", "ps121-1", "ps32-8", "ps55-22", "prov18-10", "matt19-26", "john14-27", "1tim4-12", "ps143-8", "jas4-8", "john3-16", "isa41-10", "1cor10-13", "ps119-105", "john8-12", "prov31-25", "zeph3-17", "john14-6", "heb12-1", "eccl4-9", "isa12-2", "isa54-10", "gen28-15", "deut31-8", "2sam22-31", "ps16-8", "ps25-4", "ps63-1", "isa30-21", "acts1-8", "ps92-12", "ps96-12", "ps102-25", "ps121-3"],
   },
   {
     id: "water", emoji: "🌊", hue: 205, name: L("Sea, lakes & rain", "大海、湖泊和雨", "সাগর, হ্রদ ও বৃষ্টি"),
     phrase: L("Annie is by the water.", "安妮在水边。", "অ্যানি পানির ধারে।"),
-    ids: ["matt28-20", "ps46-1", "ps27-1", "2tim1-7", "heb11-1", "col3-23", "rom12-12", "ps18-2", "ps30-5", "ps51-10", "ps56-3", "isa26-3", "isa43-2", "2cor5-7", "phil3-14", "exod14-14", "john16-33", "ps46-10", "ps34-8", "ps28-7", "ps62-1", "nah1-7", "1john1-9", "matt7-24", "2cor4-18", "exod15-2", "ps29-11", "ps31-24", "ps73-26", "jer17-7", "john4-14", "isa25-1", "isa49-13", "matt5-14"],
+    ids: ["matt28-20", "ps46-1", "ps27-1", "2tim1-7", "heb11-1", "col3-23", "rom12-12", "ps18-2", "ps30-5", "ps51-10", "ps56-3", "isa26-3", "isa43-2", "2cor5-7", "phil3-14", "exod14-14", "john16-33", "ps46-10", "ps34-8", "ps28-7", "ps62-1", "nah1-7", "1john1-9", "matt7-24", "2cor4-18", "exod15-2", "ps29-11", "ps31-24", "ps73-26", "jer17-7", "john4-14", "isa25-1", "isa49-13", "matt5-14", "ps46-4", "ps71-5", "ps72-6", "ps107-9"],
   },
   {
     id: "sky", emoji: "🌟", hue: 250, name: L("Sun, stars & sky", "太阳、星星和天空", "সূর্য, তারা ও আকাশ"),
     phrase: L("Annie is looking at the sky.", "安妮在仰望天空。", "অ্যানি আকাশের দিকে তাকিয়ে।"),
-    ids: ["rom8-38", "ps19-1", "gen1-1", "lam3-22", "jas1-17", "ps103-1", "ps91-11", "eph3-20", "ps118-1", "luke1-37", "john1-5", "col3-2", "num6-24", "job19-25", "ps8-1", "ps36-5", "ps84-11", "ps130-5", "gen9-13", "ps5-3", "ps24-1", "ps20-4", "ps113-3", "isa60-1", "lam3-23"],
+    ids: ["rom8-38", "ps19-1", "gen1-1", "lam3-22", "jas1-17", "ps103-1", "ps91-11", "eph3-20", "ps118-1", "luke1-37", "john1-5", "col3-2", "num6-24", "job19-25", "ps8-1", "ps36-5", "ps84-11", "ps130-5", "gen9-13", "ps5-3", "ps24-1", "ps20-4", "ps113-3", "isa60-1", "lam3-23", "ps8-3", "ps34-5", "ps57-8"],
   },
   {
     id: "home", emoji: "🏡", hue: 25, name: L("Cosy at home", "温馨的家", "আরামদায়ক ঘর"),
     phrase: L("Annie is somewhere warm and cosy.", "安妮在温暖舒适的地方。", "অ্যানি উষ্ণ, আরামদায়ক জায়গায়।"),
-    ids: ["rom8-28", "jas1-5", "col3-17", "phil4-6", "ps4-8", "ps34-18", "ps90-12", "matt6-34", "2tim3-16", "1pet4-8", "matt6-21", "john6-35", "1cor16-14", "ps34-4", "rom15-7", "josh24-15", "ps27-14", "ps33-4", "ps138-8", "matt18-20", "mark11-24", "phil4-19", "exod33-14", "ps133-1", "ps37-5", "jer33-3", "eph2-10"],
+    ids: ["rom8-28", "jas1-5", "col3-17", "phil4-6", "ps4-8", "ps34-18", "ps90-12", "matt6-34", "2tim3-16", "1pet4-8", "matt6-21", "john6-35", "1cor16-14", "ps34-4", "rom15-7", "josh24-15", "ps27-14", "ps33-4", "ps138-8", "matt18-20", "mark11-24", "phil4-19", "exod33-14", "ps133-1", "ps37-5", "jer33-3", "eph2-10", "ps119-103"],
   },
   {
     id: "animals", emoji: "🕊️", hue: 55, name: L("Animal friends", "动物朋友", "প্রাণীবন্ধু"),
     phrase: L("Annie is with her animal friends.", "安妮和她的动物朋友在一起。", "অ্যানি তার প্রাণীবন্ধুদের সাথে।"),
-    ids: ["ps147-3", "prov15-1", "prov17-17", "matt5-9", "mic6-8", "hab3-19", "deut31-6", "heb13-5", "john10-11", "jas1-19", "prov18-24", "ps42-1", "ps104-24", "luke6-36", "john10-27"],
+    ids: ["ps147-3", "prov15-1", "prov17-17", "matt5-9", "mic6-8", "hab3-19", "deut31-6", "heb13-5", "john10-11", "jas1-19", "prov18-24", "ps42-1", "ps104-24", "luke6-36", "john10-27", "ps50-11", "ps63-7", "ps84-3", "ps104-12"],
   },
   {
     id: "giving", emoji: "🎁", hue: 340, name: L("Love & giving", "爱与分享", "ভালোবাসা ও দান"),
