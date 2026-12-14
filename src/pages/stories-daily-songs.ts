@@ -121,6 +121,7 @@ export const dailyView: View = (root) => {
   const favourites = accountFavourites();
   let shown: Verse = verseOfDay(new Date());
   let message = "";
+  let archiveOpen = false;
   let mounted = true;
 
   const draw = (): void => {
@@ -133,6 +134,13 @@ export const dailyView: View = (root) => {
       message = "";
       draw();
       root.querySelector<HTMLElement>(".verse-card cite")?.focus();
+    };
+    /** The full list stays closed until clicked, and stays open while a verse is picked from it. */
+    const archiveList = (list: HTMLElement): HTMLElement => {
+      const details = h("details", { class: "card editable-table", open: archiveOpen },
+        h("summary", {}, `${u("archive")} (${verses.length})`), list);
+      details.addEventListener("toggle", () => { if (details.isConnected) archiveOpen = details.open; });
+      return details;
     };
     const kids: Child[] = [
       h("h2", {}, u("nav_daily")),
@@ -194,21 +202,23 @@ export const dailyView: View = (root) => {
                 h("span", { "aria-hidden": "true" }, "♥"), h("small", {}, verse.ref)))),
         h("a", { class: "btn", href: "#/memory" }, u("review_favourites")),
       ),
-      h("h3", {}, u("archive")),
-      h(
-        "div",
-        { class: "archive" },
-        ...verses.map((v) =>
-          h(
-            "button",
-            {
-              class: `mini${v.id === shown.id ? " on" : ""}`,
-              type: "button",
-              style: `--hue:${v.hue}`,
-              onclick: () => selectVerse(v),
-            },
-            h("span", { "aria-hidden": "true" }, favourites?.has(v.id) ? "♥" : v.emoji),
-            h("small", {}, v.ref),
+      archiveList(
+        h(
+          "div",
+          { class: "archive" },
+
+          ...verses.map((v) =>
+            h(
+              "button",
+              {
+                class: `mini${v.id === shown.id ? " on" : ""}`,
+                type: "button",
+                style: `--hue:${v.hue}`,
+                onclick: () => selectVerse(v),
+              },
+              h("span", { "aria-hidden": "true" }, favourites?.has(v.id) ? "♥" : v.emoji),
+              h("small", {}, v.ref),
+            ),
           ),
         ),
       ),
