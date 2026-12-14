@@ -1,13 +1,13 @@
 import { L, LANGS, getLang, h, pic, loadStored, saveStored, tr } from "../core";
 import type { Lang, Text } from "../core";
-import { VERSES, hiddenByDefault, placeOfVerse } from "../data/verses";
+import { VERSES, hiddenByDefault } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
 import { accountFavourites } from "../favourites";
 import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, setVerseHidden, syncMemory, verseIsHidden } from "../memory-sync";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
 import type { BibleVersionId } from "../bible";
-import { completeCustom, customToVerse, loadCustom } from "../data/all-verses";
+import { completeCustom, customToVerse, inBibleOrder, loadCustom } from "../data/all-verses";
 import { DAY, MINUTE, RATINGS, restartOlder, schedule, validReview } from "../schedule";
 import { expandOnVerse, passageOfCustom, passageOfVerse } from "../verse-notes";
 import type { Review } from "../schedule";
@@ -404,16 +404,6 @@ export const scriptureMemoryView: View = (root, param) => {
       h("p", { class: "note" }, tr(T.credits)),
     );
   }
-
-  /** Position of a verse in the Bible: book, then chapter, then first verse. */
-  const bibleOrder = (id: string): number => {
-    const own = custom.find((c) => c.id === id);
-    const place = own ? [own.book, own.chapter, own.from] as const : placeOfVerse(id);
-    if (place === undefined) return Number.MAX_SAFE_INTEGER;
-    const [code, chapter, from] = place;
-    return BOOKS.findIndex((book) => book.code === code) * 1_000_000 + chapter * 1_000 + from;
-  };
-
   function deckTable(): HTMLElement {
     const tableOf = (list: readonly Card[], title: string): HTMLElement => h("table", { "aria-label": title },
       h("thead", {}, h("tr", {}, ...[T.reference, T.editWording, T.editLabel, T.favouriteDeck, T.actions]
@@ -472,7 +462,7 @@ export const scriptureMemoryView: View = (root, param) => {
         );
       })),
     );
-    const ordered = [...deckAll()].sort((a, b) => bibleOrder(a.id) - bibleOrder(b.id));
+    const ordered = inBibleOrder(deckAll());
     const section = (title: string, list: readonly Card[]): readonly HTMLElement[] => [
       h("h3", {}, `${title} (${list.length})`),
       h("div", { class: "editable-table-scroll" }, tableOf(list, title)),

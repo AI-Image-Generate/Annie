@@ -7,7 +7,7 @@ import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
 import { localizedRef } from "../bible";
 import { unhideVerse } from "../memory-sync";
-import { allVerses, completeCustom, verseOfDay } from "../data/all-verses";
+import { allVerses, completeCustom, inBibleOrder, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
 import { SEQUENCES, slideImage } from "../data/songs";
 import type { Sequence } from "../data/songs";
@@ -126,7 +126,7 @@ export const dailyView: View = (root) => {
   const draw = (): void => {
     if (!mounted) return;
     const isFav = favourites?.has(shown.id) ?? false;
-    const verses = allVerses();
+    const verses = inBibleOrder(allVerses());
     const saved = verses.filter((verse) => favourites?.has(verse.id));
     const selectVerse = (verse: Verse): void => {
       shown = verse;

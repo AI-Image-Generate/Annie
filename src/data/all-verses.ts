@@ -1,10 +1,10 @@
 import { L, getLang, loadStored, saveStored } from "../core";
 import type { Lang } from "../core";
-import { BIBLE_VERSIONS, findBook, passageRef, passageText } from "../bible";
+import { BIBLE_VERSIONS, BOOKS, findBook, passageRef, passageText } from "../bible";
 import { noteChange } from "../memory-sync";
 import { CUSTOM_KEY, parseCustom } from "./custom-verses";
 import type { CustomVerse } from "./custom-verses";
-import { VERSES } from "./verses";
+import { VERSES, placeOfVerse } from "./verses";
 import type { Verse } from "./verses";
 
 /** The verses the visitor added in Scripture Memory (stored in this browser). */
@@ -61,4 +61,17 @@ export async function completeCustom(): Promise<boolean> {
     noteChange();
   }
   return changed;
+}
+
+/** A copy of the list in the order the verses appear in the Bible: book, then chapter, then first verse. */
+export function inBibleOrder<T extends { readonly id: string }>(list: readonly T[]): T[] {
+  const custom = loadCustom();
+  const position = (id: string): number => {
+    const own = custom.find((c) => c.id === id);
+    const place = own ? [own.book, own.chapter, own.from] as const : placeOfVerse(id);
+    if (place === undefined) return Number.MAX_SAFE_INTEGER;
+    const [code, chapter, from] = place;
+    return BOOKS.findIndex((book) => book.code === code) * 1_000_000 + chapter * 1_000 + from;
+  };
+  return [...list].sort((a, b) => position(a.id) - position(b.id));
 }
