@@ -517,7 +517,7 @@ export const moviesView: View = (root) => {
     const video = h("video", {
       controls: true, playsinline: true, preload: "metadata",
       poster: `./${movie.file}-poster.jpg`, "aria-label": title,
-    }, h("source", { src: `./${movie.file}.mp4`, type: "video/mp4" }));
+    }, h("source", { src: `./${movie.file}.mp4?v=0.1.64`, type: "video/mp4" }));
     const play = h("button", {
       class: "btn", type: "button", "aria-label": `${u("play")} ${title}`,
       onclick: () => { video.focus(); void video.play().catch(() => video.focus()); },
