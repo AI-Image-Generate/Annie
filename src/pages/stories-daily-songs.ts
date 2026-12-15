@@ -505,3 +505,28 @@ function player(root: HTMLElement, seq: Sequence): () => void {
     stopVoice();
   };
 }
+
+const MOVIES = [
+  { file: "good-samaritan", story: "samaritan", description: "samaritan_movie" },
+] as const;
+
+export const moviesView: View = (root) => {
+  root.append(h("h2", {}, u("nav_movies")));
+  const players = MOVIES.map((movie) => {
+    const title = tr(STORIES.find((story) => story.id === movie.story)!.title);
+    const video = h("video", {
+      controls: true, playsinline: true, preload: "metadata",
+      poster: `./${movie.file}-poster.jpg`, "aria-label": title,
+    }, h("source", { src: `./${movie.file}.mp4`, type: "video/mp4" }));
+    const play = h("button", {
+      class: "btn", type: "button", "aria-label": `${u("play")} ${title}`,
+      onclick: () => { video.focus(); void video.play().catch(() => video.focus()); },
+    }, u("play"));
+    video.onplaying = () => { play.hidden = true; };
+    video.onpause = () => { play.hidden = false; };
+    root.append(h("article", { class: "card story-card movie-card" },
+      video, h("strong", {}, title), h("span", {}, u(movie.description)), play));
+    return video;
+  });
+  return () => players.forEach((player) => player.pause());
+};

@@ -4,7 +4,7 @@ import { u } from "./ui-text";
 import type { UiKey } from "./ui-text";
 import { validateStories, STORIES } from "./data/stories";
 import { FEATURES, aboutView, homeView, whereView } from "./pages/home-where-about";
-import { dailyView, songsView, storiesView } from "./pages/stories-daily-songs";
+import { moviesView, dailyView, songsView, storiesView } from "./pages/stories-daily-songs";
 import { scriptureMemoryView } from "./pages/scripture-memory";
 import { cardsView, gamesView, jarView } from "./pages/games-cards-jar";
 import { authPage } from "./pages/auth-page";
@@ -17,6 +17,7 @@ const VIEWS: Readonly<Record<string, View>> = {
   "": homeView,
   where: whereView,
   stories: storiesView,
+  movies: moviesView,
   daily: dailyView,
   memory: scriptureMemoryView,
   games: gamesView,
@@ -36,7 +37,7 @@ const NAV: readonly NavItem[] = [
   ...FEATURES.map((f) => ({ route: f.route, label: f.nav, emoji: f.emoji })),
   { route: "about", label: "nav_about", emoji: "😊" },
 ];
-const MOBILE_ROUTES = new Set(["", "where", "stories", "songs"]);
+const MOBILE_ROUTES = new Set(["", "where", "stories", "movies", "songs"]);
 
 function mainNavigation(path: string): HTMLElement {
   const link = (item: NavItem, extraClass = ""): HTMLAnchorElement =>

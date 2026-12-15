@@ -20,6 +20,7 @@ export interface Feature {
 export const FEATURES: readonly Feature[] = [
   { route: "where", nav: "nav_where", emoji: "🏖️", hue: 195, blurb: "blurb_where" },
   { route: "stories", nav: "nav_stories", emoji: "📖", hue: 30, blurb: "blurb_stories" },
+  { route: "movies", nav: "nav_movies", emoji: "🎬", hue: 30, blurb: "blurb_movies" },
   { route: "daily", nav: "nav_daily", emoji: "🌅", hue: 45, blurb: "blurb_daily" },
   { route: "memory", nav: "nav_memory", emoji: "🧠", hue: 205, blurb: "blurb_memory" },
   { route: "games", nav: "nav_games", emoji: "🎮", hue: 270, blurb: "blurb_games" },
