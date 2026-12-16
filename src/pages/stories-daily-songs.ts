@@ -1,11 +1,13 @@
-import { fill, getLang, h, pic, tr } from "../core";
+import { L, fill, getLang, h, pic, tr } from "../core";
 import type { Child, Text } from "../core";
 import { closestPicture } from "../data/closest-picture";
 import { allSceneIds } from "../data/scenes";
 import { u } from "../ui-text";
 import { STORIES } from "../data/stories";
 import type { Story } from "../data/stories";
-import { localizedRef } from "../bible";
+import { bookName, findBook, localizedRef } from "../bible";
+import { durationPicker, versePlayer } from "../verse-player";
+import { bookOfVerse, playItem } from "../data/play-item";
 import { unhideVerse } from "../memory-sync";
 import { allVerses, completeCustom, inBibleOrder, verseOfDay } from "../data/all-verses";
 import type { Verse } from "../data/verses";
@@ -117,12 +119,21 @@ function playStory(root: HTMLElement, story: Story): void {
 
 // ---------- Daily verse ----------
 
+const START_FROM = L("Start from book", "从哪卷书开始", "কোন পুস্তক থেকে শুরু");
+
 export const dailyView: View = (root) => {
   const favourites = accountFavourites();
   let shown: Verse = verseOfDay(new Date());
   let message = "";
   let archiveOpen = false;
   let mounted = true;
+  let playMinutes = 10;
+  let playBook = "";
+  const player = versePlayer(() => {
+    const list = inBibleOrder(allVerses());
+    const from = Math.max(0, list.findIndex((v) => bookOfVerse(v.id) === playBook));
+    return { items: [...list.slice(from), ...list.slice(0, from)].map(playItem), minutes: playMinutes };
+  });
 
   const draw = (): void => {
     if (!mounted) return;
@@ -135,10 +146,23 @@ export const dailyView: View = (root) => {
       draw();
       root.querySelector<HTMLElement>(".verse-card cite")?.focus();
     };
+    const listed = [...new Set(verses.map((v) => bookOfVerse(v.id)))];
+    if (!listed.includes(playBook)) playBook = listed[0] ?? "";
+    const length = durationPicker(playMinutes, (minutes) => { playMinutes = minutes; player.stop(); });
+    const start = h("select", { onchange: () => { playBook = start.value; player.stop(); } },
+      ...listed.map((code) => {
+        const book = findBook(code);
+        return h("option", { value: code, selected: code === playBook }, book ? bookName(book) : code);
+      }));
+    const playControls = h("div", { class: "play-controls" },
+      h("div", { class: "row" },
+        length,
+        h("label", {}, tr(START_FROM), start)),
+      player.element);
     /** The full list stays closed until clicked, and stays open while a verse is picked from it. */
     const archiveList = (list: HTMLElement): HTMLElement => {
       const details = h("details", { class: "card editable-table", open: archiveOpen },
-        h("summary", {}, `${u("archive")} (${verses.length})`), list);
+        h("summary", {}, `${u("archive")} (${verses.length})`), playControls, list);
       details.addEventListener("toggle", () => { if (details.isConnected) archiveOpen = details.open; });
       return details;
     };
@@ -234,6 +258,7 @@ export const dailyView: View = (root) => {
   refresh();
   return () => {
     mounted = false;
+    player.dispose();
     stop?.();
     window.removeEventListener("online", refresh);
     window.removeEventListener("focus", refresh);

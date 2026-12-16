@@ -3,6 +3,9 @@ import type { Lang, Text } from "../core";
 import { VERSES, hiddenByDefault } from "../data/verses";
 import type { Verse } from "../data/verses";
 import type { View } from "../view";
+import { durationPicker, versePlayer } from "../verse-player";
+import type { PlayItem } from "../verse-player";
+import { playItem } from "../data/play-item";
 import { accountFavourites } from "../favourites";
 import { EDITS_KEY, REVIEWS_KEY, noteChange, onMemoryReplaced, setVerseHidden, syncMemory, verseIsHidden } from "../memory-sync";
 import { BIBLE_VERSIONS, BOOKS, bookName, findBook, passageRef, passageText, versionForLang } from "../bible";
@@ -82,6 +85,8 @@ const T = {
     "没有更多隐藏经文了。您可以在下方“编辑卡组”的“添加经文”中输入新经文。",
     "আর কোনো লুকানো পদ নেই। নিচে \"কার্ডের সেট সম্পাদনা করুন\"-এর \"পদ যোগ করুন\" অংশে নতুন পদ লিখতে পারেন।",
   ),
+  playSet: L("Verses to play", "播放哪些经文", "কোন পদ চালাবেন"),
+  playAll: L("All verses", "全部经文", "সব পদ"),
   addVerses: L("Add verses", "添加经文", "পদ যোগ করুন"),
   book: L("Bible book", "圣经书卷", "বাইবেলের পুস্তক"),
   chapter: L("Chapter", "章", "অধ্যায়"),
@@ -219,6 +224,16 @@ export const scriptureMemoryView: View = (root, param) => {
   const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", unitDisplay: "short" });
   const days = new Intl.NumberFormat(locale, { style: "unit", unit: "day", unitDisplay: "short" });
+
+  let playEverything = false;
+  let playMinutes = 10;
+  const player = versePlayer(() => ({
+    items: inBibleOrder(playEverything ? deckAll() : cards()).map((card): PlayItem => {
+      const edited = edits[keyOf(card)]?.text ?? "";
+      return edited === "" && !card.custom ? playItem(card) : { ref: card.ref, text: edited || tr(card.text), audio: null };
+    }),
+    minutes: playMinutes,
+  }));
 
   function choose(next: Card | undefined, focus = false): void {
     verse = next;
@@ -500,8 +515,14 @@ export const scriptureMemoryView: View = (root, param) => {
         () => { expandOpen = !expandOpen; draw(); },
       )
       : null;
+    const playSet = h("select", { onchange: () => { playEverything = playSet.value === "all"; player.stop(); } },
+      h("option", { value: "shown", selected: !playEverything }, tr(T.shownList)),
+      h("option", { value: "all", selected: playEverything }, tr(T.playAll)));
     root.replaceChildren(
-      h("h2", {}, tr(T.title)),
+      h("div", { class: "row memory-title" }, h("h2", {}, tr(T.title)),
+        h("label", {}, tr(T.playSet), playSet),
+        durationPicker(playMinutes, (minutes) => { playMinutes = minutes; player.stop(); }),
+        player.element),
       h("p", { class: "lead" }, tr(T.intro)),
       h("div", { class: "row memory-toolbar" },
         h("label", {}, tr(T.choose), picker),
@@ -644,6 +665,7 @@ export const scriptureMemoryView: View = (root, param) => {
   window.addEventListener("online", refresh);
   refresh();
   return () => {
+    player.dispose();
     stop?.();
     stopSync();
     window.removeEventListener("focus", refresh);
