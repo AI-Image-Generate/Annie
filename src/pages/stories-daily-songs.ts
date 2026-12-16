@@ -510,6 +510,10 @@ const MOVIES = [
   { file: "good-samaritan", story: "samaritan", description: "samaritan_movie" },
 ] as const;
 
+// 1.2 is the default on trial; 1 keeps the original speed one tap away.
+const MOVIE_SPEEDS = [1, 1.2, 1.5, 2] as const;
+const DEFAULT_MOVIE_SPEED = 1.2;
+
 export const moviesView: View = (root) => {
   root.append(h("h2", {}, u("nav_movies")));
   const players = MOVIES.map((movie) => {
@@ -524,8 +528,24 @@ export const moviesView: View = (root) => {
     }, u("play"));
     video.onplaying = () => { play.hidden = true; };
     video.onpause = () => { play.hidden = false; };
+    const chips = MOVIE_SPEEDS.map((speed) => {
+      const chip = h("button", { class: "chip", type: "button", onclick: () => setSpeed(speed) }, `${speed}×`);
+      return { speed, chip };
+    });
+    function setSpeed(speed: number): void {
+      // defaultPlaybackRate survives the source loading; playbackRate changes it now.
+      video.defaultPlaybackRate = speed;
+      video.playbackRate = speed;
+      for (const item of chips) {
+        item.chip.classList.toggle("on", item.speed === speed);
+        item.chip.setAttribute("aria-pressed", String(item.speed === speed));
+      }
+    }
+    setSpeed(DEFAULT_MOVIE_SPEED);
+    const speeds = h("div", { class: "chips movie-speeds", role: "group", "aria-label": u("movie_speed") },
+      h("span", {}, u("movie_speed")), ...chips.map((item) => item.chip));
     root.append(h("article", { class: "card story-card movie-card" },
-      video, h("strong", {}, title), h("span", {}, u(movie.description)), play));
+      video, speeds, h("strong", {}, title), h("span", {}, u(movie.description)), play));
     return video;
   });
   return () => players.forEach((player) => player.pause());

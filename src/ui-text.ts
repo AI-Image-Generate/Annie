@@ -11,6 +11,7 @@ export const ui = {
   nav_where: L("Where is she?", "她在哪里?", "সে কোথায়?"),
   nav_movies: L("Short movies", "短片", "ছোট সিনেমা"),
   blurb_movies: L("Watch Bible stories with Annie.", "和安妮一起看圣经故事。", "অ্যানির সঙ্গে বাইবেলের গল্প দেখো।"),
+  movie_speed: L("Speed", "播放速度", "গতি"),
   samaritan_movie: L("A 3-minute cartoon movie of the story Jesus told", "一部讲述耶稣所讲故事的三分钟动画短片", "যীশুর বলা গল্প নিয়ে ৩ মিনিটের কার্টুন সিনেমা"),
   nav_stories: L("Stories", "故事", "গল্প"),
   nav_daily: L("Daily verse", "每日经文", "দৈনিক পদ"),

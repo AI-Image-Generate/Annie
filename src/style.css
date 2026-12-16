@@ -290,3 +290,6 @@ body:has(.auth-page) #app { max-width: none; padding: 0; }
 .movie-card video { width: 100%; border-radius: 12px; background: #000; }
 .movie-card .btn { align-self: flex-start; }
 .movie-card .btn[hidden] { display: none; }
+.movie-speeds > span { flex-basis: 100%; }
+.movie-speeds { gap: 6px; }
+.movie-speeds .chip { flex: 1; padding: 8px 4px; }
