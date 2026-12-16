@@ -510,9 +510,9 @@ const MOVIES = [
   { file: "good-samaritan", story: "samaritan", description: "samaritan_movie" },
 ] as const;
 
-// 1.2 is the default on trial; 1 keeps the original speed one tap away.
+// The movie file itself was re-made 1.2x faster, so normal speed is 1.
 const MOVIE_SPEEDS = [1, 1.2, 1.5, 2] as const;
-const DEFAULT_MOVIE_SPEED = 1.2;
+const DEFAULT_MOVIE_SPEED = 1;
 
 export const moviesView: View = (root) => {
   root.append(h("h2", {}, u("nav_movies")));
@@ -521,7 +521,7 @@ export const moviesView: View = (root) => {
     const video = h("video", {
       controls: true, playsinline: true, preload: "metadata",
       poster: `./${movie.file}-poster.jpg`, "aria-label": title,
-    }, h("source", { src: `./${movie.file}.mp4?v=0.1.64`, type: "video/mp4" }));
+    }, h("source", { src: `./${movie.file}.mp4?v=0.1.68`, type: "video/mp4" }));
     const play = h("button", {
       class: "btn", type: "button", "aria-label": `${u("play")} ${title}`,
       onclick: () => { video.focus(); void video.play().catch(() => video.focus()); },
