@@ -290,6 +290,13 @@ body:has(.auth-page) #app { max-width: none; padding: 0; }
 .movie-card video { width: 100%; border-radius: 12px; background: #000; }
 .movie-card .btn { align-self: flex-start; }
 .movie-card .btn[hidden] { display: none; }
-.movie-speeds > span { flex-basis: 100%; }
-.movie-speeds { gap: 6px; }
-.movie-speeds .chip { flex: 1; padding: 8px 4px; }
+.movie-frame { position: relative; }
+.movie-frame video { display: block; width: 100%; }
+.speed-menu { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; align-items: flex-end; font-size: 0.85rem; }
+.speed-menu summary { list-style: none; cursor: pointer; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; }
+.speed-menu summary::-webkit-details-marker { display: none; }
+.speed-menu div { position: absolute; top: calc(100% + 4px); right: 0; display: flex; flex-direction: column; min-width: 90px; padding: 4px 0; border-radius: 8px; background: rgb(20 20 20 / 0.92); }
+.speed-menu:not([open]) div { display: none; }
+.speed-menu button { font: inherit; border: 0; background: none; color: #fff; text-align: left; padding: 7px 12px 7px 28px; cursor: pointer; position: relative; }
+.speed-menu button:hover { background: rgb(255 255 255 / 0.15); }
+.speed-menu button.on::before { content: "✓"; position: absolute; left: 10px; }

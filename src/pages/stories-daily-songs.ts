@@ -528,24 +528,32 @@ export const moviesView: View = (root) => {
     }, u("play"));
     video.onplaying = () => { play.hidden = true; };
     video.onpause = () => { play.hidden = false; };
-    const chips = MOVIE_SPEEDS.map((speed) => {
-      const chip = h("button", { class: "chip", type: "button", onclick: () => setSpeed(speed) }, `${speed}×`);
-      return { speed, chip };
+    const current = h("span", {});
+    const items = MOVIE_SPEEDS.map((speed) => {
+      const item = h("button", {
+        type: "button",
+        onclick: () => { setSpeed(speed); menu.open = false; },
+      }, `${speed}×`);
+      return { speed, item };
     });
+    const menu = h("details", { class: "speed-menu" },
+      h("summary", { "aria-label": u("movie_speed"), title: u("movie_speed") }, "⚙ ", current),
+      h("div", { role: "group", "aria-label": u("movie_speed") }, ...items.map((entry) => entry.item)));
     function setSpeed(speed: number): void {
       // defaultPlaybackRate survives the source loading; playbackRate changes it now.
       video.defaultPlaybackRate = speed;
       video.playbackRate = speed;
-      for (const item of chips) {
-        item.chip.classList.toggle("on", item.speed === speed);
-        item.chip.setAttribute("aria-pressed", String(item.speed === speed));
+      current.textContent = `${speed}×`;
+      for (const entry of items) {
+        entry.item.classList.toggle("on", entry.speed === speed);
+        entry.item.setAttribute("aria-pressed", String(entry.speed === speed));
       }
     }
     setSpeed(DEFAULT_MOVIE_SPEED);
-    const speeds = h("div", { class: "chips movie-speeds", role: "group", "aria-label": u("movie_speed") },
-      h("span", {}, u("movie_speed")), ...chips.map((item) => item.chip));
+    // Keep the label right when the speed is changed from the browser's own video menu.
+    video.onratechange = () => { current.textContent = `${video.playbackRate}×`; };
     root.append(h("article", { class: "card story-card movie-card" },
-      video, speeds, h("strong", {}, title), h("span", {}, u(movie.description)), play));
+      h("div", { class: "movie-frame" }, video, menu), h("strong", {}, title), h("span", {}, u(movie.description)), play));
     return video;
   });
   return () => players.forEach((player) => player.pause());
