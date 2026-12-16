@@ -5,7 +5,7 @@ import type { Text } from "./core";
 export interface PlayItem {
   readonly ref: string;
   readonly text: string;
-  /** Name of the recording in public/audio/verses, when one matches this wording (English only). */
+  /** Recording under public/audio, without ".m4a", when one matches this wording (English and Chinese). */
   readonly audio: string | null;
 }
 
@@ -149,7 +149,7 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
     status.textContent = `${item.ref} (${repeat + 1}/${REPEATS})`;
     if (item.audio === null) { speak(item); return; }
     voice = "recording";
-    audio.src = `audio/verses/${item.audio}.m4a`;
+    audio.src = `audio/${item.audio}.m4a`;
     audio.onended = () => { if (mine === token) finished(); };
     audio.onerror = () => { if (mine === token) speak(item); };
     audio.play().catch((error: unknown) => refused(error, mine));

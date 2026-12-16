@@ -7,11 +7,13 @@ import type { Verse } from "./verses";
 
 const recorded = new Set(VERSES.map((v) => v.id));
 
-/** A verse as the audio player reads it; only built-in English wording has a recording. */
+/** A verse as the audio player reads it; only built-in English and Chinese wording has a recording. */
 export const playItem = (v: Verse): PlayItem => ({
   ref: v.ref,
   text: tr(v.text),
-  audio: getLang() === "en" && recorded.has(v.id) && findBook(placeOfVerse(v.id)?.[0] ?? "") !== undefined ? v.id : null,
+  audio: getLang() !== "bn" && recorded.has(v.id) && findBook(placeOfVerse(v.id)?.[0] ?? "") !== undefined
+    ? `${getLang() === "zh" ? "verses-zh" : "verses"}/${v.id}`
+    : null,
 });
 
 /** The Bible book code of a built-in or added verse. */
