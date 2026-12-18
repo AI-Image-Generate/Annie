@@ -74,9 +74,18 @@ function mainNavigation(path: string): HTMLElement {
   more.addEventListener("focusout", (event) => {
     if (event.relatedTarget instanceof Node && !more.contains(event.relatedTarget)) more.open = false;
   });
+  const toggle = h("button", { class: "nav-toggle", type: "button" });
+  const showArrow = (): void => {
+    const hidden = document.body.classList.contains("nav-hidden");
+    toggle.textContent = hidden ? "▲" : "▼";
+    toggle.setAttribute("aria-label", hidden ? "Show menu" : "Hide menu");
+  };
+  toggle.addEventListener("click", () => { document.body.classList.toggle("nav-hidden"); more.open = false; showArrow(); });
+  showArrow();
   return h("nav", { class: "nav", "aria-label": "Main" },
     ...NAV.map((item) => link(item, MOBILE_ROUTES.has(item.route) ? " nav-primary" : " nav-desktop")),
     more,
+    toggle,
   );
 }
 

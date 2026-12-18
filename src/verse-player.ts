@@ -13,7 +13,6 @@ const T = {
   play: L("Play audio", "播放语音", "অডিও চালান"),
   pause: L("Pause", "暂停", "থামান"),
   resume: L("Resume", "继续", "আবার চালান"),
-  next: L("Next verse", "下一节", "পরের পদ"),
   stop: L("Stop", "停止", "বন্ধ করুন"),
   none: L("There are no verses to play.", "没有可播放的经文。", "চালানোর মতো কোনো পদ নেই।"),
   failed: L("The audio could not be played.", "无法播放语音。", "অডিও চালানো যায়নি।"),
@@ -69,13 +68,14 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
   let spoken: SpeechSynthesisUtterance | null = null;
 
   const status = h("p", { class: "note", role: "status" });
+  const reading = h("p", { class: "reading" });
+  const bar = h("div", { class: "row" });
   const main = h("button", { class: "btn primary", type: "button" });
-  const skip = h("button", { class: "btn", type: "button" }, `⏭ ${tr(T.next)}`);
   const end = h("button", { class: "btn", type: "button" }, `⏹ ${tr(T.stop)}`);
 
   const buttons = (): void => {
     main.textContent = state === "playing" ? `⏸ ${tr(T.pause)}` : state === "paused" ? `▶ ${tr(T.resume)}` : `▶ ${tr(T.play)}`;
-    skip.hidden = end.hidden = state === "stopped";
+    end.hidden = state === "stopped";
   };
 
   const silence = (): void => {
@@ -109,6 +109,7 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
     silence();
     state = "stopped";
     status.textContent = message;
+    reading.textContent = "";
     buttons();
   };
 
@@ -147,6 +148,8 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
     silence();
     const mine = token;
     status.textContent = `${item.ref} (${repeat + 1}/${REPEATS})`;
+    reading.textContent = item.text;
+    if (state === "playing") bar.scrollIntoView({ block: "start", behavior: "smooth" });
     if (item.audio === null) { speak(item); return; }
     voice = "recording";
     audio.src = `audio/${item.audio}.m4a`;
@@ -193,12 +196,12 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
       audio.play().catch((error: unknown) => refused(error, mine));
     } else read();
   });
-  skip.addEventListener("click", () => { unpause(); advance(); });
   end.addEventListener("click", () => stop());
+  bar.append(main, end);
   buttons();
 
   return {
-    element: h("div", { class: "verse-player" }, h("div", { class: "row" }, main, skip, end), status),
+    element: h("div", { class: "verse-player" }, bar, status, reading),
     stop: () => stop(),
     dispose: () => { document.removeEventListener("visibilitychange", returned); stop(); },
   };
