@@ -149,7 +149,7 @@ export const dailyView: View = (root) => {
     const listed = [...new Set(verses.map((v) => bookOfVerse(v.id)))];
     if (!listed.includes(playBook)) playBook = listed[0] ?? "";
     const length = durationPicker(playMinutes, (minutes) => { playMinutes = minutes; player.stop(); });
-    const start = h("select", { onchange: () => { playBook = start.value; player.stop(); } },
+    const start = h("select", { onchange: () => { playBook = start.value; player.restart(); } },
       ...listed.map((code) => {
         const book = findBook(code);
         return h("option", { value: code, selected: code === playBook }, book ? bookName(book) : code);

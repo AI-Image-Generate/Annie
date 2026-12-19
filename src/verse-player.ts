@@ -40,6 +40,8 @@ export interface VersePlayer {
   /** Buttons and the line saying which verse is being read; keep it and re-attach it after a redraw. */
   readonly element: HTMLElement;
   readonly stop: () => void;
+  /** If playing or paused, start again from the top of a freshly made plan, at once. */
+  readonly restart: () => void;
   /** Stop for good, when the page is left. */
   readonly dispose: () => void;
 }
@@ -203,6 +205,18 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
   return {
     element: h("div", { class: "verse-player" }, bar, status, reading),
     stop: () => stop(),
+    restart: () => {
+      if (state === "stopped") return;
+      const next = plan();
+      if (next.items.length === 0) { stop(tr(T.none)); return; }
+      items = next.items;
+      index = 0;
+      repeat = 0;
+      deadline = Date.now() + next.minutes * 60_000;
+      state = "playing";
+      buttons();
+      read();
+    },
     dispose: () => { document.removeEventListener("visibilitychange", returned); stop(); },
   };
 }
