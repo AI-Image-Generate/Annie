@@ -37,7 +37,8 @@ const NAV: readonly NavItem[] = [
   ...FEATURES.map((f) => ({ route: f.route, label: f.nav, emoji: f.emoji })),
   { route: "about", label: "nav_about", emoji: "😊" },
 ];
-const MOBILE_ROUTES = new Set(["", "where", "stories", "movies", "songs"]);
+/** Every page link lives under "More" on a phone; the bottom panel keeps room for the play bar. */
+const MOBILE_ROUTES = new Set<string>();
 
 function mainNavigation(path: string): HTMLElement {
   const link = (item: NavItem, extraClass = ""): HTMLAnchorElement =>
@@ -84,10 +85,13 @@ function mainNavigation(path: string): HTMLElement {
   showArrow();
   return h("nav", { class: "nav", "aria-label": "Main" },
     ...NAV.map((item) => link(item, MOBILE_ROUTES.has(item.route) ? " nav-primary" : " nav-desktop")),
+    miniBar,
     more,
     toggle,
   );
 }
+
+import { miniBar } from "./mini-bar";
 
 let cleanup: (() => void) | undefined;
 /** Sign-in page state: which form is showing, and a message to show on it. */

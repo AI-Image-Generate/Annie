@@ -1,6 +1,8 @@
 // Plays a list of verses: the reference then the verse, each twice, then the next one.
 import { L, getLang, h, tr } from "./core";
 import type { Text } from "./core";
+import { refreshBar, setBarSource } from "./mini-bar";
+import type { BarSource } from "./mini-bar";
 
 export interface PlayItem {
   readonly ref: string;
@@ -66,6 +68,7 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
   /** The token of the recording that is actually sounding, to tell an outside pause from our own. */
   let sounding = -1;
   let pausedAt = 0;
+  let total = 0;
   /** Held so the browser cannot discard it before it reports that it has finished. */
   let spoken: SpeechSynthesisUtterance | null = null;
 
@@ -75,9 +78,23 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
   const main = h("button", { class: "btn primary", type: "button" });
   const end = h("button", { class: "btn", type: "button" }, `⏹ ${tr(T.stop)}`);
 
+  const clockNow = (): number => (state === "paused" ? pausedAt : Date.now());
+  const barSource: BarSource = {
+    label: () => status.textContent ?? "",
+    playing: () => state === "playing",
+    toggle: () => main.click(),
+    prev: () => jump(-1),
+    next: () => jump(1),
+    total: () => total,
+    fraction: () => (total === 0 ? 0 : Math.min(1, Math.max(0, 1 - (deadline - clockNow()) / total))),
+    remaining: () => Math.max(0, deadline - clockNow()),
+    seek: (f) => { deadline = clockNow() + (1 - f) * total; },
+  };
+
   const buttons = (): void => {
     main.textContent = state === "playing" ? `⏸ ${tr(T.pause)}` : state === "paused" ? `▶ ${tr(T.resume)}` : `▶ ${tr(T.play)}`;
     end.hidden = state === "stopped";
+    refreshBar();
   };
 
   const silence = (): void => {
@@ -108,6 +125,7 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
   };
 
   const stop = (message = ""): void => {
+    setBarSource(null);
     silence();
     state = "stopped";
     status.textContent = message;
@@ -122,6 +140,15 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
     index %= items.length;
     read();
   };
+
+  /** Go to the verse before or after this one, at once. */
+  function jump(by: number): void {
+    if (state === "stopped") return;
+    unpause();
+    repeat = 0;
+    index = (index + by + items.length) % items.length;
+    read();
+  }
 
   const finished = (): void => {
     repeat += 1;
@@ -180,7 +207,8 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
       if (items.length === 0) { stop(tr(T.none)); return; }
       index = 0;
       repeat = 0;
-      deadline = Date.now() + next.minutes * 60_000;
+      total = next.minutes * 60_000;
+      deadline = Date.now() + total;
       // iPhone Safari only allows what a tap has started, so start both readers now.
       if ("speechSynthesis" in window) window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
       if (items[0]?.audio === null) {
@@ -188,6 +216,7 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
         void audio.play().catch(() => undefined);
       }
       state = "playing";
+      setBarSource(barSource);
       buttons();
       read();
       return;
@@ -212,7 +241,8 @@ export function versePlayer(plan: () => PlayPlan): VersePlayer {
       items = next.items;
       index = 0;
       repeat = 0;
-      deadline = Date.now() + next.minutes * 60_000;
+      total = next.minutes * 60_000;
+      deadline = Date.now() + total;
       state = "playing";
       buttons();
       read();
